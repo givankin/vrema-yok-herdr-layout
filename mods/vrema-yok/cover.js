@@ -25,7 +25,7 @@ const motifs={
   beam:(p,v)=>turn(45*v,arr(4,i=>box(-20,6+i*15,104,4+i*2,p)))
 };
 const themes=[
-  [["cam","lens","video","film"],"aperture"],
+  [["cam","webcam","lens","video","film"],"aperture"],
   [["board","gallery","photo","image","tumblr","picture"],"wall"],
   [["audio","sound","music","synth","drum","mix","radio"],"levels"],
   [["game","play","arcade"],"pad"],

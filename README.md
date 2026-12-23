@@ -2,6 +2,8 @@
 
 A dark cassette-deck layout for [Herdr Desktop](https://herdr.dev) on macOS. Your projects are the setlist, your terminals are live, and the header moves when agents work.
 
+![Vremå Yok with a demo setlist](preview.png)
+
 ## Install
 
 You need Herdr Desktop (built against 0.1.21), Git and Node 25. Then:

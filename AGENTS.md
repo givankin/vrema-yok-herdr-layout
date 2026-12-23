@@ -8,3 +8,4 @@ Read DESIGN.md and README.md. This repository contains the source of the running
 - Run node test.mjs. Tests mock launches. Do not start agents or submit prompts for testing.
 - For artwork changes, edit art.mjs for SVGs or material.mjs for textures and regenerate only the relevant assets with Node. The runtime consumes the checked-in results.
 - Preview node install.mjs. When applying a requested change, run node install.mjs --apply, check for Herdr .error files and inspect the running layout. Use herdr-app check ./mods/vrema-yok in a graphical session when available. Never replace the whole Herdr config.
+- RECIPE.md and preview.png feed the Herdr gallery. Update the recipe when behavior changes. Take the preview from an isolated HERDR_APP_HOME with demo projects, never from a real setlist.

@@ -8,4 +8,4 @@ Ideas, not commitments. Roughly in order: features, then sharing.
 
 ## Sharing
 
-- [ ] **Herdr gallery.** Needs a public repo. Listing is automatic: add `RECIPE.md` (sections are described in Herdr's own AGENTS.md) and a `preview.png` screenshot that shows no private projects, then the repo topic `herdr-layout`. It appears at herdr.dev/layouts within the hour. State that the mod runs Git and writes cover files.
+- [ ] **Herdr gallery.** The recipe and preview are ready. Push, then add the repo topic `herdr-layout`. It appears at herdr.dev/layouts within the hour.
