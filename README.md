@@ -1,0 +1,38 @@
+# Vremå Yok
+
+A dark cassette-deck layout for [Herdr Desktop](https://herdr.dev) on macOS. Your projects are the setlist, your terminals are live, and the header moves when agents work.
+
+## Install
+
+You need Herdr Desktop (built against 0.1.21), Git and Node 25. Then:
+
+```sh
+git clone https://github.com/givankin/vrema-yok-herdr-layout
+cd vrema-yok-herdr-layout
+node install.mjs          # preview what would change
+node install.mjs --apply  # copy into ~/.config/herdr-app
+```
+
+Then open **View → Layout → vrema-yok** and add a project with the folder-plus button. Replaced files are backed up under Herdr's `backups` directory. No npm install is needed.
+
+## Using it
+
+The tape names the active project.
+
+- **Setlist** lives under the cassette. The icon on the right is its most urgent agent status. A triangle is **blocked** and needs your input, a check is **done** and not looked at yet, a reel is **working**, a moon is **idle** and ready for a prompt. No icon means no agent. A legend explains them until dismissed. The ? next to Live brings it back. Click a project to focus that agent (blocked, done, working, then idle), click again for the next one, or open a shell in a new space if nothing is running. Drag a row onto another row to move it. Folder-plus pins another local folder and draws it a cover, chosen from words in the folder name such as camera, board or synth, otherwise abstract. Covers are saved in data/vrema-yok under the Herdr config folder. Edit the SVG there to use your own. Pencil reveals move-up and remove controls. Removing a shortcut leaves files and sessions intact.
+- **Live** groups terminals by checkout. Click a row to focus the session. Right-click to manage its Herdr space. The plus adds a space.
+- **New session** always shows the destination. Choose Claude, Codex, agy (Antigravity) or Shell to open a blank tab in that project. There is no automatically submitted task. A CLI may ask for trust or login. Launches are local only.
+- **Git** shows the branch and changes. Expand it for the latest commit and up to eight status entries. The branch button opens Herdr’s worktree dialog. Status refreshes on focus, agent activity and file changes (at most every 3 seconds), with a 30 second fallback, while visible and active.
+- The three dots switch between Start Oye, Time2yok and Last Rave. Other controls pause motion, collapse the header and expand the panorama. The iris markings and reels react to agent activity. Click the headline, such as 2 BLOCKED, to jump to the agent waiting longest.
+
+## What it touches
+
+The mod makes no network requests and does not read terminal contents. It runs `pwd`, `mkdir` and read-only `git` commands, watches the active checkout for changes, and writes only cover SVGs in Herdr's `data/vrema-yok` folder plus its own settings through Herdr. Agents start only when you click.
+
+## Developing
+
+Read [DESIGN.md](DESIGN.md) for design context and [AGENTS.md](AGENTS.md) for the development loop. Run the tests with `node test.mjs`. This repository is the source of truth. Herdr watches the installed copy, so changes appear after `node install.mjs --apply`. Set `HERDR_APP_HOME` to test an isolated installation.
+
+## License
+
+[MIT](LICENSE)

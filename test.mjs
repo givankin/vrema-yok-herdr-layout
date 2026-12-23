@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {mkdtemp, mkdir, writeFile, rm, symlink, readFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {parseStatus, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
+
+async function exec(cmd,args,options){
+  try{return {code:0,...await promisify(execFile)(cmd,args,options)};}
+  catch(e){if(typeof e.code!=="number") throw e; return e;}
+}
+test("layout, mod and every local asset are present",async()=>{
+  const layout=JSON.parse(await readFile(new URL("./layouts/vrema-yok.json",import.meta.url)));
+  const mod=JSON.parse(await readFile(new URL("./mods/vrema-yok/mod.json",import.meta.url)));
+  assert.equal(mod.place,"none");
+  const ids=new Set();
+  function walk(n){assert(!ids.has(n.id));ids.add(n.id);n.children?.forEach(walk);}
+  walk(layout);
+  for(const id of ["deck","sidebar","main","panel","panel-body","files","changes"]) assert(ids.has(id));
+  for(const path of [layout.preview,"mods/vrema-yok/reel.svg","mods/vrema-yok/main.js"])await readFile(new URL(path,import.meta.url));
+});
+test("status handles renamed and multiline filenames",()=>{
+  assert.deepEqual(parseStatus("R  new name\0old name\0?? line\nbreak\0"),[{code:"R ",path:"new name"},{code:"??",path:"line\nbreak"}]);
+});
+test("real Git, aliased checkout, subfolder, detached worktree, plain project and initial commit",async t=>{
+  const root=await mkdtemp(join(tmpdir(),"vrema-"));
+  t.after(()=>rm(root,{force:true,recursive:true}));
+  const repo=join(root,"album"), plain=join(root,"game"), alias=join(root,"alias"), work=join(root,"mix");
+  await mkdir(repo);await mkdir(plain);await mkdir(join(plain,"js"));await symlink(repo,alias);
+  const g=async (...args)=>promisify(execFile)("git",args,{cwd:repo});
+  await g("init","-b","main");
+  const id=path=>identify(exec,path,[]);
+  const a=await id(repo);assert.equal((await id(alias)).path,a.path);
+  assert.equal((await inspect(exec,a)).head,"");
+  await writeFile(join(repo,"track 1"),"one");await g("add",".");
+  await g("-c","user.name=Tester","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","commit","-m","Take one");
+  await g("worktree","add","--detach",work);
+  const b=await id(work);assert.notEqual(a.path,b.path);assert.equal((await inspect(exec,b)).branch,"detached");
+  assert.deepEqual(watchRoots(a),[a.path]);
+  assert.deepEqual(watchRoots(b),[b.path,join(a.path,".git","worktrees","mix")]);
+  await writeFile(join(repo,"track 1"),"two");
+  const data=await inspect(exec,a);assert.equal(data.files.length,1);assert.equal(data.subject,"Take one");
+  const p=await id(plain);assert(!p.git);assert.deepEqual(watchRoots(p),[]);
+  assert.deepEqual(await identify(exec,join(plain,"js"),[p]),p);
+});
+test("all three animated scenes and project artwork are bundled",async()=>{
+ const assets=["reel","orbit","pause","play","bars","wide","shrink","shade","fade","type","twinkle","spare","blocked","done","idle","help"];
+ for(let i=0;i<3;i++){
+   for(const a of ["tape","near","far"])assets.push(a+i);
+   const img=await readFile(new URL("./mods/vrema-yok/sky"+i+".png",import.meta.url));
+   assert.equal(img.readUInt32BE(16),2700);
+ }
+ for(const svg of assets)assert((await readFile(new URL("./mods/vrema-yok/"+svg+".svg",import.meta.url),"utf8")).startsWith("<svg"));
+});
+
+import {groupSessions,newSession,reorder,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
+test("drag up, down, or outside without mutating saved rows",()=>{
+ const rows=["a","b","c"].map(path=>({path}));
+ assert.deepEqual(reorder(rows,"c","a"),[rows[2],rows[0],rows[1]]);
+ assert.deepEqual(reorder(rows,"a","c"),[rows[1],rows[2],rows[0]]);
+ assert.equal(reorder(rows,"a","missing"),rows);
+ assert.equal(rows[0].path,"a");
+});
+test("LIVE groups by checkout across spaces and separates remote machines",()=>{
+ const entries=[{pane:1,path:"/x",space:"a"},{pane:2,path:"/y",space:"a"},{pane:3,path:"/x",space:"b"},{pane:4,path:"/x",machine:"remote"}];
+ assert.deepEqual(groupSessions(entries).map(g=>g.rows.map(r=>r.pane)),[[1,3],[2],[4]]);
+});
+const state=()=>({active:{id:"s"},cwd:"/project path/src",focus:{pane:"p"}});
+const programs=async()=>["claude","codex","agy"].map(id=>({installed:true,run:[id]}));
+for(const target of ["shell","claude","codex","agy"])test(target+" opens a fresh tab without injecting any text",async()=>{
+ const calls=[];
+ await newSession(target,"/project path",state,programs,(...args)=>calls.push(args));
+ assert.deepEqual(calls,[["tab.new",{space:"s",folder:"/project path",focus:true,...(target==="shell"?{}:{argv:[target]})}]]);
+});
+test("missing agents, remote machines and focus changes cancel launch",async()=>{
+ let count=0,i=0;
+ for(const [session,known] of [[state,async()=>[]],[()=>({...state(),active:{machine:"other"}}),programs],[()=>i++?{...state(),cwd:"elsewhere"}:state(),programs]])
+ await assert.rejects(newSession("codex","/p",session,known,()=>count++));
+ assert.equal(count,0);
+});
+test("urgency ranks blocked, done, working, idle and then the longest wait",()=>{
+ const a=(id,status,since)=>({id,status,since});
+ const list=[a(1,"idle",1),a(2,"working",1),a(3,"blocked",null),a(4,"blocked",9),a(5,"blocked",5),a(6,"done",1)];
+ const saved=[...list];
+ assert.equal(urgent(list),"blocked");
+ assert.equal(urgent([undefined,list[1],list[5]]),"done");
+ assert.equal(urgent([undefined]),null);
+ assert.deepEqual(attention(list).rows.map(x=>x.id),[5,4,3]);
+ assert.deepEqual(attention([]),{status:null,rows:[]});
+ assert.deepEqual(list,saved);
+});
+test("project clicks start at the most urgent agent, then cycle",()=>{
+ const e=(pane,status,active=false)=>({pane,active,agent:status&&{status,since:pane}});
+ const from=active=>nextSession([e(1,null,active===1),e(2,"working",active===2),e(3,"blocked",active===3),e(4,"idle",active===4)]).pane;
+ assert.deepEqual([0,1,3,2,4].map(from),[3,3,2,4,3]);
+ assert.equal(nextSession([e(1,null,true),e(2,null)]).pane,2);
+ assert.equal(nextSession([]),undefined);
+ assert.equal(following([1],x=>x===1),1);
+});
+test("a checkout is shared when working and blocked agents overlap",()=>{
+ const rows=(...s)=>s.map(status=>({agent:status&&{status}}));
+ assert(isShared(rows("working","blocked")));
+ assert(!isShared(rows("working","idle","done",null)));
+});
+test("file changes trigger throttled reads and ignore dependency and lock noise",()=>{
+ for(const path of ["/p","/p/a.js","/p/.git/index","/p/.git/logs/HEAD","/p/yarn.lock","/p/.git/worktrees/x/HEAD"])assert(relevant([path]),path);
+ assert(!relevant(["/p/node_modules","/p/node_modules/a/b.js","/p/.git/objects/ab/cd","/p/.git/index.lock","/p/.git/worktrees/x/index.lock"]));
+ assert(relevant(["/p/node_modules/a","/p/a.js"]));
+ const due=(ago,dirty,busy=false)=>refreshDue({now:50000,last:50000-ago,dirty,busy});
+ assert.deepEqual([due(2999,true),due(3000,true),due(3000,false),due(30000,false),due(30000,true,true)],[false,true,false,true,false]);
+});
+
+import {sleeve,sleeveFile,motif} from "./mods/vrema-yok/cover.js";
+test("added folders get a stable cover with a safe file name",()=>{
+ assert.equal(sleeve("/p/camera"),sleeve("/p/camera"));
+ assert.deepEqual(["/p/camera","/p/photo-board","/p/My Synth","/p/cli-tools"].map(motif),["aperture","wall","levels","prompt"]);
+ assert.notEqual(sleeveFile("/a/app"),sleeveFile("/b/app"));
+ const seen=new Set();
+ for(const path of ["/","/p/Ünïcode ☃","/p/日本","/p/a\"<b>&/../x",...Array.from({length:300},(_,i)=>"/p/x"+i)]){
+  assert.match(sleeveFile(path),/^data\/vrema-yok\/[a-z0-9-]+\.svg$/);
+  const svg=sleeve(path);
+  assert(svg.startsWith("<svg")&&svg.endsWith("</svg>"));
+  assert(!/undefined|NaN/.test(svg));
+  seen.add(motif(path));
+ }
+ assert.equal(seen.size,6);
+});
+
+test("text stays readable on every sidebar surface and scene",async()=>{
+ const {colors:c}=JSON.parse(await readFile(new URL("./layouts/vrema-yok.json",import.meta.url)));
+ const stage=await readFile(new URL("./mods/vrema-yok/stage.js",import.meta.url),"utf8");
+ const scenes=[...stage.matchAll(/accent:"(#\w+)",light:"#\w+",tint:"(#\w+)"/g)];
+ assert.equal(scenes.length,3);
+ const light=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+  .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ const ratio=(a,b)=>{const [x,y]=[light(a),light(b)].sort((m,n)=>n-m);return (x+.05)/(y+.05);};
+ const check=(name,bg,min)=>assert(ratio(c[name]||name,c[bg]||bg)>=min,name+" on "+bg+" "+ratio(c[name]||name,c[bg]||bg).toFixed(1));
+ for(const name of ["foreground","muted","dim","working","done","blocked","idle"])check(name,"chrome",7);
+ for(const name of ["foreground","muted"])for(const bg of ["selected","surface","raised"])check(name,bg,7);
+ for(const [,accent,tint] of scenes){
+  check(accent,"chrome",7);check(accent,tint,4.5);
+  for(const name of ["foreground","muted"])check(name,tint,7);
+  for(const name of ["working","done","blocked","idle"])check(name,tint,4.5);
+ }
+});

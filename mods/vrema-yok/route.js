@@ -1,0 +1,60 @@
+export function reorder(rows,from,to){
+  const a=rows.findIndex(p=>p.path===from), b=rows.findIndex(p=>p.path===to);
+  if(a<0||b<0||a===b)return rows;
+  const result=rows.slice();
+  result.splice(b,0,result.splice(a,1)[0]);
+  return result;
+}
+
+// Same urgency order as Herdr. Within a status, whoever has waited longest comes first.
+const urgency=["blocked","done","working","idle"];
+const rank=a=>{const n=urgency.indexOf(a?.status);return n<0?urgency.length:n;};
+const since=a=>a?.since??Number.MAX_SAFE_INTEGER;
+const byUrgency=(a,b)=>rank(a)-rank(b)||since(a)-since(b);
+
+export const urgent=agents=>agents.filter(Boolean).sort(byUrgency)[0]?.status||null;
+
+// The agents the header headline counts and jumps through.
+export function attention(agents){
+  const status=urgent(agents);
+  return {status,rows:agents.filter(a=>a.status===status).sort(byUrgency)};
+}
+
+// From outside, take the first row. From one of the rows, step to the next and wrap.
+export const following=(rows,current)=>rows[(rows.findIndex(current)+1)%rows.length];
+
+// Agents before shells. Entries carry {agent, active}.
+export function nextSession(entries){
+  const withAgent=entries.filter(e=>e.agent).sort((a,b)=>byUrgency(a.agent,b.agent));
+  return following(withAgent.length?withAgent:entries,e=>e.active);
+}
+
+// Blocked agents may hold unfinished edits too.
+export const isShared=entries=>entries.filter(e=>["working","blocked"].includes(e.agent?.status)).length>1;
+
+export function groupSessions(entries){
+  const groups=new Map();
+  for(const e of entries){
+    const id=JSON.stringify([e.machine||"",e.path||e.space]);
+    if(!groups.has(id))groups.set(id,{path:e.path,machine:e.machine,rows:[]});
+    groups.get(id).rows.push(e);
+  }
+  return [...groups.values()];
+}
+
+export async function newSession(target,path,session,knownAgents,run){
+  const first=session(),space=first.active;
+  if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local project");
+  const args={space:space.id,folder:path,focus:true};
+  if(target!=="shell"){
+    if(!["claude","codex","agy"].includes(target))throw new Error("Unknown agent");
+    const programs=await knownAgents();
+    const found=programs.find(p=>p.installed&&!p.shell&&p.run?.[0]?.split("/").pop()===target);
+    if(!found)throw new Error(target+" unavailable in Herdr");
+    args.argv=[...found.run];
+  }
+  const now=session();
+  if(now.active?.id!==space.id||now.active?.machine||first.focus?.pane!==now.focus?.pane||first.cwd!==now.cwd)
+    throw new Error("Project changed · try again");
+  run("tab.new",args);
+}
