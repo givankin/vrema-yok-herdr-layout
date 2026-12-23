@@ -1,7 +1,7 @@
-import {reorder,groupSessions,newSession,urgent,nextSession,isShared} from "./route.js";
+import {reorder,rename,groupSessions,newSession,urgent,nextSession,isShared} from "./route.js";
 import {asset,colors,tape,panorama,animate} from "./stage.js";
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
 import { checking, home, knownAgents, exec, agents, spaces, panes, focused, theme as herdrTheme, window, run, settings, shared, setShared, props, pickFolder, openOverlay, watchFolder, appHome, readTextFile, writeTextFile } from "herdr";
 import { sleeve, sleeveFile } from "./cover.js";
 import { base, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
@@ -269,6 +269,37 @@ export default class VremaYok extends View {
         hit(row().h(26).child(text(space.name,t.muted,12)),"other-"+space.id,space.name,()=>run("space.select",{id:space.id}))));
   }
 
+  startRename(p,cx){
+    this.saveName(cx);
+    const input=InputState.new({value:p.name});
+    input.set_selected_range({start:0,end:p.name.length});
+    input.on("submit",(_,cx)=>this.saveName(cx));
+    this.renaming={path:p.path,input};
+    input.focus();
+    cx.notify();
+  }
+
+  saveName(cx){
+    const edit=this.renaming;
+    if(!edit)return;
+    this.renaming=null;
+    const rows=list(),next=rename(rows,edit.path,edit.input.value(),base(edit.path));
+    if(next!==rows)setShared(key,next);
+    cx.notify();
+  }
+
+  // A plain row while its name is edited: no drag, no launch.
+  nameRow(t,p,i){
+    return row().gap(2).h(32).flex_none()
+      .child(row().id("rename-"+p.path).flex_1().h(32).gap(8).px(6)
+        .on_key_down((e,cx)=>{if(e.key==="escape"){this.renaming=null;cx.stop_propagation();cx.notify();}})
+        .child(mono(index(i),t.accent))
+        .child(image(this.sleeves.get(p.path)||asset("spare")).size(24).rounded(3).flex_none())
+        .child(Input.new(this.renaming.input).flex_1().min_w(0).h(26).px(6).rounded(4).border_1().border_color(t.accent)
+          .bg(t.background).text_size(13).text_color(t.foreground)))
+      .child(glyph("check","rename-save","Save name. Blank restores the folder name, Esc cancels",(_,cx)=>this.saveName(cx)));
+  }
+
   clearDrag(cx){
     if(!this.drag)return;
     this.drag=null;this.over=null;cx.notify();
@@ -278,10 +309,11 @@ export default class VremaYok extends View {
     const projects=list(),from=projects.findIndex(p=>p.path===this.drag);
     return col().flex_none().gap(1)
       .child(row().h(30).gap(3).child(mono(rail?"SET":"S E T L I S T",t.accent).flex_1())
-        .when(!rail,el=>el.child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.manage=!this.manage;cx.notify();}))
+        .when(!rail,el=>el.child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.saveName(cx);this.manage=!this.manage;cx.notify();}))
           .child(glyph("folder-plus","pin","Add a project folder",(_,cx)=>this.pin(cx)))))
       .children(projects.map((p,i)=>{
         const active=p.path===this.data?.path,edit=this.manage&&!rail;
+        if(edit&&this.renaming?.path===p.path)return this.nameRow(t,p,i);
         const status=urgent(locations.filter(e=>!e.machine&&e.path===p.path).map(e=>e.agent));
         return row().gap(2).h(32).flex_none()
           .child(row().id("pin-"+p.path).relative().flex_1().h(32).gap(8).px(6).rounded(4).cursor_pointer()
@@ -308,7 +340,8 @@ export default class VremaYok extends View {
             .when(!!status,c=>c.child(statusIcon(status)))
             .when(!rail,c=>c
               .when(active,e=>e.child(svg(asset("play")).size(10).text_color(t.accent)))))
-          .when(edit,el=>el.when(i>0,c=>c.child(glyph("layers","up-"+i,"Move up",()=>setShared(key,reorder(list(),p.path,projects[i-1].path)))))
+          .when(edit,el=>el.child(glyph("square-pen","name-"+i,"Rename in the setlist only",(_,cx)=>this.startRename(p,cx)))
+            .when(i>0,c=>c.child(glyph("layers","up-"+i,"Move up",()=>setShared(key,reorder(list(),p.path,projects[i-1].path)))))
             .child(glyph("minus","unpin-"+i,"Remove shortcut only",()=>setShared(key,list().filter(x=>x.path!==p.path)))));
       }))
       .when(!projects.length&&!rail,el=>el.child(hit(row().h(32).px(6).rounded(4).child(text("Add your first project folder",t.foreground,12)),

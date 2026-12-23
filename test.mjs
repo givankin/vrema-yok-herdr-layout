@@ -55,7 +55,7 @@ test("all three animated scenes and project artwork are bundled",async()=>{
  for(const svg of assets)assert((await readFile(new URL("./mods/vrema-yok/"+svg+".svg",import.meta.url),"utf8")).startsWith("<svg"));
 });
 
-import {groupSessions,newSession,reorder,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
+import {groupSessions,newSession,reorder,rename,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
 test("drag up, down, or outside without mutating saved rows",()=>{
  const rows=["a","b","c"].map(path=>({path}));
  assert.deepEqual(reorder(rows,"c","a"),[rows[2],rows[0],rows[1]]);
@@ -144,4 +144,13 @@ test("text stays readable on every sidebar surface and scene",async()=>{
   for(const name of ["foreground","muted"])check(name,tint,7);
   for(const name of ["working","done","blocked","idle"])check(name,tint,4.5);
  }
+});
+
+test("rename changes one name, tidies spaces and falls back to the folder",()=>{
+ const rows=[{path:"/a",name:"a"},{path:"/b",name:"B side",extra:1}];
+ assert.deepEqual(rename(rows,"/b","  Vremå \n Yok ","b"),[rows[0],{path:"/b",name:"Vremå Yok",extra:1}]);
+ assert.equal(rename(rows,"/b","   ","b")[1].name,"b");
+ assert.equal(rename(rows,"/b","B side","b"),rows);
+ assert.equal(rename(rows,"/gone","x","gone"),rows);
+ assert.equal(rows[1].name,"B side");
 });

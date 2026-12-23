@@ -6,6 +6,12 @@ export function reorder(rows,from,to){
   return result;
 }
 
+// A blank name goes back to the folder name.
+export function rename(rows,path,name,fallback){
+  const clean=name.replace(/\s+/g," ").trim().slice(0,80)||fallback;
+  return rows.some(p=>p.path===path&&p.name!==clean)?rows.map(p=>p.path===path?{...p,name:clean}:p):rows;
+}
+
 // Same urgency order as Herdr. Within a status, whoever has waited longest comes first.
 const urgency=["blocked","done","working","idle"];
 const rank=a=>{const n=urgency.indexOf(a?.status);return n<0?urgency.length:n;};

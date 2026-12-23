@@ -44,7 +44,7 @@ Every status has its own shape, so color is never the only cue:
 - A setlist row shows the most urgent status in that project: blocked, done, working, idle. No icon means no agent.
 - **Click a project** to focus its most urgent agent, the longest-waiting first. Click again for the next. With only shells it cycles through those. With nothing open it creates a space there.
 - **Click the header headline** to jump to the agent that has been in that status longest, then the next. It counts the most urgent status present. All idle reads `ONLINE`, no agents reads `STANDBY`.
-- **Drag a setlist row** onto another to move it. An accent line shows where it lands. Edit mode adds move-up and remove buttons. Removing a shortcut touches no files or sessions.
+- **Drag a setlist row** onto another to move it. An accent line shows where it lands. Edit mode adds rename, move-up and remove buttons. Rename edits the name in its row: Enter or the check saves, Esc cancels, blank restores the folder name. The folder itself is untouched. Removing a shortcut touches no files or sessions.
 - **Add a folder** and it gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web), anything else is abstract. The same folder always gets the same cover.
 - **Click a Live row** to focus that terminal. Right-click opens Herdr's space menu. `SHARED` appears when two or more agents in one checkout are working or blocked.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
@@ -105,7 +105,6 @@ root column
 - Herdr caches images, so new cover art needs a new file name.
 - Built and tested on macOS with Herdr Desktop 0.1.21. New sessions, projects and Git are local only. Remote terminals appear in Live.
 - An agent that is not installed still has its button. Clicking it shows a message.
-- The setlist takes its names from folder names. There is no rename control.
 
 ## Done when
 
@@ -116,4 +115,5 @@ root column
 - Creating a file in the active project changes the Git count within about 5 seconds while the window is active.
 - Shell opens a new tab in the named folder with nothing typed into it.
 - All three scenes recolor the header, cassette, headings and active row. Pause stops the motion.
+- A renamed project shows its new name in the setlist, Live, on the cassette and by New session.
 - Dragging the sidebar edge resizes it between 76 and 460px. Below 290px names, buttons and the cassette disappear and numbers and icons remain.
