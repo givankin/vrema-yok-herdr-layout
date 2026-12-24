@@ -22,7 +22,7 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 - The cassette, 316 by 152 at full width. The project name is on its label and two reels turn.
 - `S E T L I S T` in 11px Menlo, with edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
 - `L I V E / 06`, the terminal count, with help and new-space buttons. Terminals are grouped under their project, 26px a row. Agents show a status icon, plain shells a prompt icon.
-- `NEW SESSION` and the destination project, then five equal outlined buttons: Claude, Codex, agy, Grok, Shell. They form two rows: three then two, or two then three under 330px. Claude, Codex and agy carry two 2px usage meters (Grok only the weekly one) along the bottom inside edge, 5-hour over weekly, in the muted color, turning to the blocked color from 80%. No numbers on the button: percentages and reset times are in its tooltip.
+- `NEW SESSION` and the destination project, then one row of five equal outlined icon buttons: Claude, Codex, agy, Grok, Shell. No labels: the tooltip names each one. Claude, Codex and agy carry two 2px usage meters (Grok only the weekly one) along the bottom inside edge, 5-hour over weekly, in the muted color, turning to the blocked color from 80%. No numbers on the button: percentages and reset times are in its tooltip.
 - A Git line: branch, `2 changed` or `Clean`, and a worktree button.
 - Herdr's own 34px foot.
 

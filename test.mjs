@@ -5,7 +5,7 @@ import {promisify} from "node:util";
 import {mkdtemp, mkdir, writeFile, rm, symlink, readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {parseStatus, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
+import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
 
 async function exec(cmd,args,options){
@@ -34,6 +34,7 @@ test("real Git, aliased checkout, subfolder, detached worktree, plain project an
   await g("init","-b","main");
   const id=path=>identify(exec,path,[]);
   const a=await id(repo);assert.equal((await id(alias)).path,a.path);
+  assert.equal(await physical(exec,alias),a.path);await assert.rejects(physical(exec,join(root,"gone")));
   assert.equal((await inspect(exec,a)).head,"");
   await writeFile(join(repo,"track 1"),"one");await g("add",".");
   await g("-c","user.name=Tester","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","commit","-m","Take one");

@@ -4,7 +4,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
 import { checking, home, knownAgents, exec, agents, spaces, panes, focused, theme as herdrTheme, window, run, settings, shared, setShared, props, pickFolder, openOverlay, watchFolder, appHome, readTextFile, writeTextFile } from "herdr";
 import { sleeve, sleeveFile } from "./cover.js";
-import { base, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
+import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
@@ -24,7 +24,10 @@ const statusIcon=(status,size=14)=>svg(asset(status==="working"?"reel":status)).
   .text_color(theme()[status]||theme().dim)
   .when(status==="working"&&animate(),el=>el.spin(1800));
 const meaning={blocked:"Blocked, needs your input",done:"Done, not looked at yet",working:"Working",idle:"Idle, waiting for a prompt"};
-const nameFor=path=>list().find(p=>p.path===path)?.name || (path===home()?"Home":base(path));
+// Setlist path to the folder it really is, filled on each full check. The saved path never changes.
+const reals=new Map();
+const real=p=>reals.get(p.path)||p.path;
+const nameFor=path=>list().find(p=>real(p)===path)?.name || (path===home()?"Home":base(path));
 
 // No terminal contents are read. Use only pane addresses and explicit working directories.
 function session() {
@@ -146,8 +149,13 @@ export default class VremaYok extends View {
     cx.spawn(async cx=>{
       const roots=new Map();
       let error=null, data=null;
+      if(all) await Promise.all(projects.map(async p=>{
+        try {reals.set(p.path,await physical(exec,p.path));} catch {reals.delete(p.path);}
+      }));
+      if(token!==this.token) return;
+      const known=projects.map(p=>({...p,path:real(p)}));
       const resolve=async path=>{
-        try {roots.set(path,(!all && !(force && path===s.cwd) && this.roots.get(path)) || await identify(exec,path,projects));}
+        try {roots.set(path,(!all && !(force && path===s.cwd) && this.roots.get(path)) || await identify(exec,path,known));}
         catch(e){if(path===s.cwd) error=String(e.message||e);}
       };
       for(let i=0;i<paths.length;i+=4) {
@@ -162,7 +170,7 @@ export default class VremaYok extends View {
       const seen=JSON.stringify([[...this.roots],this.data,this.error]);
       this.roots=roots;this.data=data;this.error=error;this.busy=false;this.recheck=false;
       this.watch(cx,data);
-      if(seen!==JSON.stringify([[...roots],data,error])) cx.notify();
+      if(all||seen!==JSON.stringify([[...roots],data,error])) cx.notify();
     });
   }
 
@@ -198,7 +206,7 @@ export default class VremaYok extends View {
         const folder=await pickFolder({prompt:"Add to setlist"});
         if (!folder) return;
         const {path}=await identify(exec,folder,[]);
-        if(list().some(p=>p.path===path)) return this.toast(cx,"Already on your setlist");
+        if(list().some(p=>p.path===path||real(p)===path)) return this.toast(cx,"Already on your setlist");
         setShared(key,[...list(),{path,name:base(path)}]);
         this.manage=false;
         this.toast(cx,"Added "+base(path));
@@ -228,22 +236,22 @@ export default class VremaYok extends View {
     const now=Date.now();
     const action=(id,title,logo)=>{
       const used=current(this.usage.get(id),now),open="Open "+title+" in "+data.path;
-      return row().id("new-"+id).relative().flex_1().h(40).pb(6).gap(6).justify_center().rounded(5)
+      return row().id("new-"+id).relative().flex_1().h(38).pb(6).justify_center().rounded(5)
       .cursor_pointer().tooltip(used?describe(open,used,now):open)
       .border_1().border_color(t.input).bg(t.surface)
       .hover(st=>st.bg(t.raised).border_color(t.accent)).active(st=>st.bg(t.tint))
       .on_click((_,cx)=>this.start(id,cx))
-      .child(logo).child(text(title,t.foreground,13).font_medium())
+      .child(logo)
       .when(!!used,el=>el.child(this.meters(t,used)));
     };
     return col().flex_none().gap(6).px(12).pt(8).pb(4).border_t_1().border_color(t.border)
       .child(row().gap(9).child(mono("NEW SESSION",t.accent)).child(text(nameFor(data.path),t.muted,12).flex_1().tooltip(data.path)))
-      .children((this.width<330?[[0,2],[2,5]]:[[0,3],[3,5]]).map(([from,to])=>row().gap(5).children([
-        action("claude","Claude",svg("icons/claude.svg").size(15).flex_none().text_color(t.accent)),
-        action("codex","Codex",image("icons/codex.svg").size(15).flex_none()),
-        action("agy","agy",image("icons/antigravity.svg").size(15).flex_none()),
-        action("grok","Grok",svg("icons/grok.svg").size(15).flex_none().text_color(t.foreground)),
-        action("shell","Shell",icon("terminal",14))].slice(from,to))));
+      .child(row().gap(5).children([
+        action("claude","Claude",svg("icons/claude.svg").size(18).flex_none().text_color(t.accent)),
+        action("codex","Codex",image("icons/codex.svg").size(18).flex_none()),
+        action("agy","agy",image("icons/antigravity.svg").size(18).flex_none()),
+        action("grok","Grok",svg("icons/grok.svg").size(18).flex_none().text_color(t.foreground)),
+        action("shell","Shell",icon("terminal",17))]));
   }
 
   legend(t){
@@ -345,9 +353,9 @@ export default class VremaYok extends View {
         .when(!rail,el=>el.child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.saveName(cx);this.manage=!this.manage;cx.notify();}))
           .child(glyph("folder-plus","pin","Add a project folder",(_,cx)=>this.pin(cx)))))
       .children(projects.map((p,i)=>{
-        const active=p.path===this.data?.path,edit=this.manage&&!rail;
+        const active=real(p)===this.data?.path,edit=this.manage&&!rail;
         if(edit&&this.renaming?.path===p.path)return this.nameRow(t,p,i);
-        const status=urgent(locations.filter(e=>!e.machine&&e.path===p.path).map(e=>e.agent));
+        const status=urgent(locations.filter(e=>!e.machine&&e.path===real(p)).map(e=>e.agent));
         return row().gap(2).h(32).flex_none()
           .child(row().id("pin-"+p.path).relative().flex_1().h(32).gap(8).px(6).rounded(4).cursor_pointer()
             .bg(active?t.tint:t.chrome).hover(st=>st.bg(t.hover)).tooltip(p.path+(status?" · "+meaning[status]:"")+" · Drag to reorder")

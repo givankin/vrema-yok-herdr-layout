@@ -8,10 +8,15 @@ const gitArgs = ["--no-optional-locks","-c","core.fsmonitor=false","-c","core.un
 const git = (exec,cwd,...args)=>exec("git",[...gitArgs,...args],{cwd, timeout:5500});
 const strip = s => s.replace(/\r?\n$/,"");
 
+// A saved project can be a symlink, such as one left behind by a rename.
+export async function physical(exec,path) {
+  const out = await exec("/bin/pwd",["-P"],{cwd:path,timeout:3000});
+  if (out.code) throw new Error("Folder unavailable");
+  return strip(out.stdout);
+}
+
 export async function identify(exec,path,projects) {
-  const physical = await exec("/bin/pwd",["-P"],{cwd:path,timeout:3000});
-  if (physical.code) throw new Error("Folder unavailable");
-  const cwd = strip(physical.stdout);
+  const cwd = await physical(exec,path);
   let root;
   try { root = await git(exec,cwd,"rev-parse","--show-toplevel","--absolute-git-dir"); }
   catch { throw new Error("Git unavailable"); }
