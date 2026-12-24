@@ -88,8 +88,8 @@ export default class VremaYok extends View {
   }
 
   // Asks each CLI for its own report. A failed read keeps the last one until it goes stale.
-  readUsage(cx,asked=false) {
-    if(checking()||!usageDue({now:Date.now(),last:this.usageLast,busy:this.reading,asked})) return;
+  readUsage(cx) {
+    if(checking()||!usageDue({now:Date.now(),last:this.usageLast,busy:this.reading})) return;
     this.reading=true;this.usageLast=Date.now();
     cx.spawn(async cx=>{
       await Promise.all(sources.map(async({id,command,args,parse})=>{
@@ -217,24 +217,25 @@ export default class VremaYok extends View {
     });
   }
 
-  limits(t){
-    const now=Date.now();
-    const logos={claude:()=>svg("icons/claude.svg").text_color(t.muted),codex:()=>image("icons/codex.svg"),agy:()=>image("icons/antigravity.svg")};
-    const line=(label,x)=>mono(label+" "+(x?x.used+"%":"--"),near(x)?t.blocked:t.muted);
-    const cells=sources.map(({id,name})=>({id,name,r:current(this.usage.get(id),now)})).filter(c=>c.r);
-    return row().gap(5).children(cells.map(({id,name,r})=>
-      hit(row().flex_1().h(34).gap(7).justify_center().rounded(5),"usage-"+id,describe(name,r,now),(_,cx)=>this.readUsage(cx,true))
-        .child(logos[id]().size(13).flex_none())
-        .child(col().child(line("5h",r.short)).child(line("wk",r.week)))));
+  // Two hairlines along the bottom of an agent's button: 5 hours over week. An unknown limit leaves its line out.
+  meters(t,r){
+    const line=x=>row().w_full().h(2).rounded(1).when(!!x,el=>el.bg(t.input)
+      .child(row().h(2).rounded(1).w(x.used+"%").bg(near(x)?t.blocked:t.muted)));
+    return col().absolute().left(8).right(8).bottom(5).gap(2).child(line(r.short)).child(line(r.week));
   }
 
   controls(t,data){
-    const action=(id,title,logo)=>row().id("new-"+id).flex_1().h(34).gap(6).justify_center().rounded(5)
-      .cursor_pointer().tooltip("Open "+title+" in "+data.path)
+    const now=Date.now();
+    const action=(id,title,logo)=>{
+      const used=current(this.usage.get(id),now),open="Open "+title+" in "+data.path;
+      return row().id("new-"+id).relative().flex_1().h(40).pb(6).gap(6).justify_center().rounded(5)
+      .cursor_pointer().tooltip(used?describe(open,used,now):open)
       .border_1().border_color(t.input).bg(t.surface)
       .hover(st=>st.bg(t.raised).border_color(t.accent)).active(st=>st.bg(t.tint))
       .on_click((_,cx)=>this.start(id,cx))
-      .child(logo).child(text(title,t.foreground,13).font_medium());
+      .child(logo).child(text(title,t.foreground,13).font_medium())
+      .when(!!used,el=>el.child(this.meters(t,used)));
+    };
     return col().flex_none().gap(6).px(12).pt(8).pb(4).border_t_1().border_color(t.border)
       .child(row().gap(9).child(mono("NEW SESSION",t.accent)).child(text(nameFor(data.path),t.muted,12).flex_1().tooltip(data.path)))
       .children((this.width<330?[[0,2],[2,5]]:[[0,3],[3,5]]).map(([from,to])=>row().gap(5).children([
@@ -242,8 +243,7 @@ export default class VremaYok extends View {
         action("codex","Codex",image("icons/codex.svg").size(15).flex_none()),
         action("agy","agy",image("icons/antigravity.svg").size(15).flex_none()),
         action("grok","Grok",svg("icons/grok.svg").size(15).flex_none().text_color(t.foreground)),
-        action("shell","Shell",icon("terminal",14))].slice(from,to))))
-      .child(this.limits(t));
+        action("shell","Shell",icon("terminal",14))].slice(from,to))));
   }
 
   legend(t){

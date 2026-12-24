@@ -6,7 +6,7 @@ import {mkdtemp, mkdir, writeFile, rm, symlink, readFile} from "node:fs/promises
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
-import {parseClaude,parseCodex,parseAgy,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
+import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
 
 async function exec(cmd,args,options){
   try{return {code:0,...await promisify(execFile)(cmd,args,options)};}
@@ -191,11 +191,17 @@ test("usage reports are parsed, and unknown shapes give nothing",()=>{
   for(const parse of [parseClaude,parseCodex,parseAgy])for(const bad of ["","oops","null","{}"])assert.equal(parse(bad,now),null);
 });
 
+test("Grok reports only a weekly limit",()=>{
+  const report={status:"ok",period:"weekly",usedPercent:41.6,resetsAt:"2030-01-02T03:04:05Z"};
+  assert.deepEqual(parseGrok(JSON.stringify(report)),{short:null,week:{used:42,reset:Date.UTC(2030,0,2,3,4,5)},more:[]});
+  for(const bad of [{...report,period:"monthly"},{...report,status:"error"},{...report,usedPercent:null}]) assert.equal(parseGrok(JSON.stringify(bad)),null);
+  assert.equal(parseGrok("not json"),null);
+});
+
 test("usage is reread slowly and never shown past its reset",()=>{
   assert.equal(usageDue({now:300000,last:0,busy:false}),true);
   assert.equal(usageDue({now:299999,last:0,busy:false}),false);
-  assert.equal(usageDue({now:900000,last:0,busy:true,asked:true}),false);
-  assert.equal(usageDue({now:15000,last:0,busy:false,asked:true}),true);
+  assert.equal(usageDue({now:900000,last:0,busy:true}),false);
   const entry={short:{used:90,reset:1000},week:{used:40,reset:null},more:[],at:0};
   assert.equal(current(entry,999).short.used,90);
   assert.equal(current(entry,1000).short,null);

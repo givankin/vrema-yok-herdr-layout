@@ -1,7 +1,7 @@
 // Pure parsing of each CLI's own usage report. A shape it does not recognise gives null, never a guess.
 // A reading is {short,week,more}: the 5-hour and weekly limits, then narrower limits for the tooltip.
 // A limit is {used,reset}: percent used, and the reset time in ms or null.
-const everyMs=300000, staleMs=1800000, clickMs=15000;
+const everyMs=300000, staleMs=1800000;
 
 // Codex answers over stdio and quits when its input closes, so the input stays open while it asks the server.
 const ask=['{"id":1,"method":"initialize","params":{"clientInfo":{"name":"vrema-yok","version":"1"}}}',
@@ -9,7 +9,8 @@ const ask=['{"id":1,"method":"initialize","params":{"clientInfo":{"name":"vrema-
 export const sources=[
   {id:"claude",name:"Claude",command:"claude",args:["-p","/usage","--output-format","json","--no-session-persistence","--safe-mode"],parse:parseClaude},
   {id:"codex",name:"Codex",command:"/bin/sh",args:["-c",`{ printf '%s\\n' "$@"; sleep 8; } | codex app-server 2>/dev/null`,"sh",...ask],parse:parseCodex},
-  {id:"agy",name:"agy",command:"agy",args:["usage","--json"],parse:parseAgy}];
+  {id:"agy",name:"agy",command:"agy",args:["usage","--json"],parse:parseAgy},
+  {id:"grok",name:"Grok",command:"grok",args:["usage","--json"],parse:parseGrok}];
 
 const json=s=>{try{return JSON.parse(s);}catch{return null;}};
 const limit=(used,reset)=>typeof used==="number"&&Number.isFinite(used)
@@ -64,7 +65,13 @@ export function parseAgy(stdout){
     [["5h","5h"],["weekly","week"]].map(([window,label])=>({name:g.name+" "+label,...find(g,window)})).filter(x=>"used" in x)));
 }
 
-export const usageDue=({now,last,busy,asked=false})=>!busy&&now-last>=(asked?clickMs:everyMs);
+// Grok has one plan limit and names its period.
+export function parseGrok(stdout){
+  const r=json(stdout);
+  return r?.status==="ok"&&r.period==="weekly"?reading(null,limit(r.usedPercent,Date.parse(r.resetsAt||""))):null;
+}
+
+export const usageDue=({now,last,busy})=>!busy&&now-last>=everyMs;
 
 // Drops what can no longer be true: limits that have reset since, and readings that kept failing to refresh.
 export function current(entry,now){
