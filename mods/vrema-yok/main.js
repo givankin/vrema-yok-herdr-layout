@@ -1,4 +1,4 @@
-import {reorder,rename,groupSessions,newSession,urgent,nextSession,isShared} from "./route.js";
+import {reorder,rename,groupSessions,newSession,grokCommand,urgent,nextSession,isShared} from "./route.js";
 import {asset,colors,tape,panorama,animate} from "./stage.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
@@ -191,7 +191,7 @@ export default class VremaYok extends View {
     const path=this.data.path;
     this.starting=true;
     cx.spawn(async cx=>{
-      try{await newSession(target,path,session,knownAgents,run);}
+      try{await newSession(target,path,session,knownAgents,run,()=>grokCommand(exec,home()));}
       catch(e){this.toast(cx,e.message||"Unable to start session");}
       finally{this.starting=false;cx.notify();}
     });
@@ -206,10 +206,11 @@ export default class VremaYok extends View {
       .child(logo).child(text(title,t.foreground,13).font_medium());
     return col().flex_none().gap(6).px(12).pt(8).pb(4).border_t_1().border_color(t.border)
       .child(row().gap(9).child(mono("NEW SESSION",t.accent)).child(text(nameFor(data.path),t.muted,12).flex_1().tooltip(data.path)))
-      .children((this.width<330?[[0,2],[2,4]]:[[0,4]]).map(([from,to])=>row().gap(5).children([
+      .children((this.width<330?[[0,2],[2,5]]:[[0,3],[3,5]]).map(([from,to])=>row().gap(5).children([
         action("claude","Claude",svg("icons/claude.svg").size(15).flex_none().text_color(t.accent)),
         action("codex","Codex",image("icons/codex.svg").size(15).flex_none()),
         action("agy","agy",image("icons/antigravity.svg").size(15).flex_none()),
+        action("grok","Grok",svg("icons/grok.svg").size(15).flex_none().text_color(t.foreground)),
         action("shell","Shell",icon("terminal",14))].slice(from,to))));
   }
 

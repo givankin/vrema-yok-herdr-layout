@@ -48,16 +48,31 @@ export function groupSessions(entries){
   return [...groups.values()];
 }
 
-export async function newSession(target,path,session,knownAgents,run){
+const named=p=>p.run?.[0]?.split("/").pop();
+
+// Herdr caches installed:false even when grok is on disk. Probe the binary itself.
+export async function grokCommand(exec,homeDir){
+  for(const cmd of ["grok",homeDir+"/.local/bin/grok"]){
+    try{if((await exec(cmd,["--help"],{timeout:4000})).code===0)return [cmd];}
+    catch{}
+  }
+  return null;
+}
+
+export async function newSession(target,path,session,knownAgents,run,available){
   const first=session(),space=first.active;
   if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local project");
   const args={space:space.id,folder:path,focus:true};
   if(target!=="shell"){
-    if(!["claude","codex","agy"].includes(target))throw new Error("Unknown agent");
+    if(!["claude","codex","agy","grok"].includes(target))throw new Error("Unknown agent");
     const programs=await knownAgents();
-    const found=programs.find(p=>p.installed&&!p.shell&&p.run?.[0]?.split("/").pop()===target);
-    if(!found)throw new Error(target+" unavailable in Herdr");
-    args.argv=[...found.run];
+    const found=programs.find(p=>p.installed&&!p.shell&&named(p)===target);
+    if(found)args.argv=[...found.run];
+    else if(target==="grok"){
+      const argv=available?await available():null;
+      if(!argv?.length)throw new Error("grok unavailable in Herdr");
+      args.argv=[...argv];
+    } else throw new Error(target+" unavailable in Herdr");
   }
   const now=session();
   if(now.active?.id!==space.id||now.active?.machine||first.focus?.pane!==now.focus?.pane||first.cwd!==now.cwd)

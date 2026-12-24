@@ -1,6 +1,6 @@
 # Design notes
 
-Vremå Yok is one studio for jumping among projects and running Claude Code, Codex, agy and shells, with very little administration.
+Vremå Yok is one studio for jumping among projects and running Claude Code, Codex, agy, Grok and shells, with very little administration.
 
 ## Look
 

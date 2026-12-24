@@ -22,7 +22,7 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 - The cassette, 316 by 152 at full width. The project name is on its label and two reels turn.
 - `S E T L I S T` in 11px Menlo, with edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
 - `L I V E / 06`, the terminal count, with help and new-space buttons. Terminals are grouped under their project, 26px a row. Agents show a status icon, plain shells a prompt icon.
-- `NEW SESSION` and the destination project, then four equal outlined buttons: Claude, Codex, agy, Shell. Under 330px they form two rows.
+- `NEW SESSION` and the destination project, then five equal outlined buttons: Claude, Codex, agy, Grok, Shell. They form two rows: three then two, or two then three under 330px.
 - A Git line: branch, `2 changed` or `Clean`, and a worktree button.
 - Herdr's own 34px foot.
 
@@ -86,7 +86,7 @@ root column
 
 **Commands:** `agent.focus`, `pane.focus`, `space.new`, `space.select`, `tab.new`, `layout.resize`, `layout.switch`.
 
-**Programs it runs:** `/bin/pwd`, `/bin/mkdir`, and read-only `git` (`rev-parse`, `status`, `symbolic-ref`, `log`) with optional locks and fsmonitor off. Claude, Codex and agy start only from their buttons. No network requests.
+**Programs it runs:** `/bin/pwd`, `/bin/mkdir`, and read-only `git` (`rev-parse`, `status`, `symbolic-ref`, `log`) with optional locks and fsmonitor off. Claude, Codex, agy and Grok start only from their buttons. Grok also runs `grok --help` when Herdr reports it missing, and `~/.local/bin/grok --help` if that fails. No network requests.
 
 **Files outside its folder:** it writes one SVG per project to `data/vrema-yok/` in the Herdr home, and watches the active checkout, plus its Git folder for a linked worktree.
 
@@ -104,7 +104,7 @@ root column
 - After `await`, check again that the project has not changed before opening a tab in it.
 - Herdr caches images, so new cover art needs a new file name.
 - Built and tested on macOS with Herdr Desktop 0.1.21. New sessions, projects and Git are local only. Remote terminals appear in Live.
-- An agent that is not installed still has its button. Clicking it shows a message.
+- An agent that is not installed still has its button. Clicking it shows a message. Herdr may cache Grok as missing after it is installed; the Grok button still starts it when `grok` or `~/.local/bin/grok` runs.
 
 ## Done when
 

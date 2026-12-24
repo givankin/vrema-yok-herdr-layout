@@ -55,7 +55,7 @@ test("all three animated scenes and project artwork are bundled",async()=>{
  for(const svg of assets)assert((await readFile(new URL("./mods/vrema-yok/"+svg+".svg",import.meta.url),"utf8")).startsWith("<svg"));
 });
 
-import {groupSessions,newSession,reorder,rename,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
+import {groupSessions,newSession,grokCommand,reorder,rename,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
 test("drag up, down, or outside without mutating saved rows",()=>{
  const rows=["a","b","c"].map(path=>({path}));
  assert.deepEqual(reorder(rows,"c","a"),[rows[2],rows[0],rows[1]]);
@@ -68,8 +68,8 @@ test("LIVE groups by checkout across spaces and separates remote machines",()=>{
  assert.deepEqual(groupSessions(entries).map(g=>g.rows.map(r=>r.pane)),[[1,3],[2],[4]]);
 });
 const state=()=>({active:{id:"s"},cwd:"/project path/src",focus:{pane:"p"}});
-const programs=async()=>["claude","codex","agy"].map(id=>({installed:true,run:[id]}));
-for(const target of ["shell","claude","codex","agy"])test(target+" opens a fresh tab without injecting any text",async()=>{
+const programs=async()=>["claude","codex","agy","grok"].map(id=>({installed:true,run:[id]}));
+for(const target of ["shell","claude","codex","agy","grok"])test(target+" opens a fresh tab without injecting any text",async()=>{
  const calls=[];
  await newSession(target,"/project path",state,programs,(...args)=>calls.push(args));
  assert.deepEqual(calls,[["tab.new",{space:"s",folder:"/project path",focus:true,...(target==="shell"?{}:{argv:[target]})}]]);
@@ -79,6 +79,19 @@ test("missing agents, remote machines and focus changes cancel launch",async()=>
  for(const [session,known] of [[state,async()=>[]],[()=>({...state(),active:{machine:"other"}}),programs],[()=>i++?{...state(),cwd:"elsewhere"}:state(),programs]])
  await assert.rejects(newSession("codex","/p",session,known,()=>count++));
  assert.equal(count,0);
+});
+test("Grok launches when Herdr reports it missing but the binary is present",async()=>{
+ const calls=[], cached=async()=>[{installed:false,run:["grok"]}];
+ await newSession("grok","/project path",state,cached,(...args)=>calls.push(args),async()=>["grok"]);
+ assert.deepEqual(calls,[["tab.new",{space:"s",folder:"/project path",focus:true,argv:["grok"]}]]);
+ await assert.rejects(newSession("grok","/p",state,cached,()=>calls.push("no"),async()=>null));
+ assert.equal(calls.length,1);
+});
+test("grokCommand finds PATH grok, then ~/.local/bin/grok",async()=>{
+ const help=async cmd=>({code:cmd==="grok"||cmd==="/home/u/.local/bin/grok"?0:1});
+ assert.deepEqual(await grokCommand(help,"/home/u"),["grok"]);
+ assert.deepEqual(await grokCommand(async cmd=>{if(cmd==="grok")throw new Error("missing");return help(cmd);},"/home/u"),["/home/u/.local/bin/grok"]);
+ assert.equal(await grokCommand(async()=>{throw new Error("missing");},"/home/u"),null);
 });
 test("urgency ranks blocked, done, working, idle and then the longest wait",()=>{
  const a=(id,status,since)=>({id,status,since});
