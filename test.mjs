@@ -6,6 +6,7 @@ import {mkdtemp, mkdir, writeFile, rm, symlink, readFile} from "node:fs/promises
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
+import {parseClaude,parseCodex,parseAgy,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
 
 async function exec(cmd,args,options){
   try{return {code:0,...await promisify(execFile)(cmd,args,options)};}
@@ -166,4 +167,41 @@ test("rename changes one name, tidies spaces and falls back to the folder",()=>{
  assert.equal(rename(rows,"/b","B side","b"),rows);
  assert.equal(rename(rows,"/gone","x","gone"),rows);
  assert.equal(rows[1].name,"B side");
+});
+
+test("usage reports are parsed, and unknown shapes give nothing",()=>{
+  const now=new Date(2030,11,30,12).getTime();
+  const claude=parseClaude(JSON.stringify({result:"Intro\n\nCurrent session: 12% used · 1h of 5h · resets Dec 30 at 3:05pm (Etc/UTC)\nCurrent week (all models): 81% used · resets Jan 2 at 12am (Etc/UTC)\nCurrent week (Example): 4% used\n\n  63%  Something else"}),now);
+  assert.deepEqual(claude,{short:{used:12,reset:new Date(2030,11,30,15,5).getTime()},week:{used:81,reset:new Date(2031,0,2).getTime()},
+    more:[{name:"Example week",used:4,reset:null}]});
+  assert.equal(resetTime("resets soon",now),null);
+  assert.equal(parseClaude(JSON.stringify({result:"You are using an API key"}),now),null);
+
+  const codex=limits=>parseCodex('{"id":1,"result":{}}\nnot json\n'+JSON.stringify({id:2,result:{rateLimits:limits}}));
+  assert.deepEqual(codex({primary:{usedPercent:7.4,windowDurationMins:300,resetsAt:2000},secondary:{usedPercent:62,windowDurationMins:10080,resetsAt:null}}),
+    {short:{used:7,reset:2000000},week:{used:62,reset:null},more:[]});
+  assert.equal(codex({primary:{usedPercent:9,windowDurationMins:10080,resetsAt:1},secondary:null}).short,null);
+  assert.equal(codex({primary:null,secondary:null}),null);
+
+  const bucket=(id,window,remaining_fraction,reset_time)=>({id,window,remaining_fraction,reset_time});
+  const agy=parseAgy(JSON.stringify({command:{data:{groups:[
+    {name:"Other",buckets:[bucket("x-5h","5h",.5)]},
+    {name:"Gemini Models",buckets:[bucket("gemini-weekly","weekly",.953,"2030-01-02T00:00:00Z"),bucket("gemini-5h","5h",1)]}]}}}));
+  assert.deepEqual(agy,{short:{used:0,reset:null},week:{used:5,reset:Date.UTC(2030,0,2)},more:[{name:"Other 5h",used:50,reset:null}]});
+  for(const parse of [parseClaude,parseCodex,parseAgy])for(const bad of ["","oops","null","{}"])assert.equal(parse(bad,now),null);
+});
+
+test("usage is reread slowly and never shown past its reset",()=>{
+  assert.equal(usageDue({now:300000,last:0,busy:false}),true);
+  assert.equal(usageDue({now:299999,last:0,busy:false}),false);
+  assert.equal(usageDue({now:900000,last:0,busy:true,asked:true}),false);
+  assert.equal(usageDue({now:15000,last:0,busy:false,asked:true}),true);
+  const entry={short:{used:90,reset:1000},week:{used:40,reset:null},more:[],at:0};
+  assert.equal(current(entry,999).short.used,90);
+  assert.equal(current(entry,1000).short,null);
+  assert.equal(current({...entry,week:null},1000),null);
+  assert.equal(current(entry,1800001),null);
+  assert.equal(near({used:80}),true);
+  assert.equal(near({used:79}),false);
+  assert.equal(describe("Codex",current(entry,1000),1000),"Codex\nWeek: 40% used");
 });

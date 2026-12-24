@@ -13,3 +13,4 @@ Industrial, worn hardware and cyberpunk. Keep the dark cassette, distressed lett
 - Cue forms, copy prompts, automatic handoffs and a commit histogram were tried and removed. They took up space without helping.
 - Agent status uses shapes, explained once in a legend, not words.
 - No project is built in. The setlist starts empty.
+- Usage comes only from each CLI's own report. Never read credentials or call provider endpoints. Unknown is hidden or `--`, never an old or guessed number.

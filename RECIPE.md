@@ -22,7 +22,7 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 - The cassette, 316 by 152 at full width. The project name is on its label and two reels turn.
 - `S E T L I S T` in 11px Menlo, with edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
 - `L I V E / 06`, the terminal count, with help and new-space buttons. Terminals are grouped under their project, 26px a row. Agents show a status icon, plain shells a prompt icon.
-- `NEW SESSION` and the destination project, then five equal outlined buttons: Claude, Codex, agy, Grok, Shell. They form two rows: three then two, or two then three under 330px.
+- `NEW SESSION` and the destination project, then five equal outlined buttons: Claude, Codex, agy, Grok, Shell. They form two rows: three then two, or two then three under 330px. Below them, one small usage reading per agent: logo, `5h 34%` over `wk 62%`, in muted text that turns to the blocked color from 80%.
 - A Git line: branch, `2 changed` or `Clean`, and a worktree button.
 - Herdr's own 34px foot.
 
@@ -79,6 +79,7 @@ root column
 - `route.js`: ordering, urgency, grouping, starting sessions. Pure.
 - `model.js`: which checkout a folder belongs to, Git status, refresh timing. Pure.
 - `cover.js`: generated covers. Pure.
+- `usage.js`: the command and parser for each agent's limits, and when a reading expires. Pure.
 
 **Shipped with Herdr:** the `sheet-side`, `sheet-tabs`, `sheet-pane`, `files`, `changes`, `menu` and `worktree` mods, icons from `workspace-chrome`, and program icons from `icons/`.
 
@@ -86,7 +87,7 @@ root column
 
 **Commands:** `agent.focus`, `pane.focus`, `space.new`, `space.select`, `tab.new`, `layout.resize`, `layout.switch`.
 
-**Programs it runs:** `/bin/pwd`, `/bin/mkdir`, and read-only `git` (`rev-parse`, `status`, `symbolic-ref`, `log`) with optional locks and fsmonitor off. Claude, Codex, agy and Grok start only from their buttons. Grok also runs `grok --help` when Herdr reports it missing, and `~/.local/bin/grok --help` if that fails. No network requests.
+**Programs it runs:** `/bin/pwd`, `/bin/mkdir`, and read-only `git` (`rev-parse`, `status`, `symbolic-ref`, `log`) with optional locks and fsmonitor off. Claude, Codex, agy and Grok start sessions only from their buttons. Grok also runs `grok --help` when Herdr reports it missing, and `~/.local/bin/grok --help` if that fails. For usage, `claude -p /usage`, `codex app-server` (one `account/rateLimits/read`) and `agy usage --json` run every 5 minutes while the window is active, with a 20 second timeout and never overlapping. They contact their own services. The mod itself makes no network requests.
 
 **Files outside its folder:** it writes one SVG per project to `data/vrema-yok/` in the Herdr home, and watches the active checkout, plus its Git folder for a linked worktree.
 

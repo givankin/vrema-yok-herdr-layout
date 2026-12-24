@@ -5,6 +5,7 @@ import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
 import { checking, home, knownAgents, exec, agents, spaces, panes, focused, theme as herdrTheme, window, run, settings, shared, setShared, props, pickFolder, openOverlay, watchFolder, appHome, readTextFile, writeTextFile } from "herdr";
 import { sleeve, sleeveFile } from "./cover.js";
 import { base, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
+import { sources, usageDue, current, near, describe } from "./usage.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
 const row=()=>h_flex().items_center().min_w(0);
@@ -49,10 +50,12 @@ export default class VremaYok extends View {
     this.watches=new Map();
     this.sleeves=new Map();
     this.width=340;
+    this.usage=new Map();this.usageLast=0;
     if(checking()) return;
     cx.timer.every(1000,cx=>{
       const w=window();
       if(w?.visible && w?.active && refreshDue({now:Date.now(),last:this.last,dirty:this.dirty,busy:this.busy})) this.refresh(cx,true);
+      if(w?.visible && w?.active) this.readUsage(cx);
     });
   }
 
@@ -82,6 +85,23 @@ export default class VremaYok extends View {
         } catch {} // The spare cover stays.
       });
     }
+  }
+
+  // Asks each CLI for its own report. A failed read keeps the last one until it goes stale.
+  readUsage(cx,asked=false) {
+    if(checking()||!usageDue({now:Date.now(),last:this.usageLast,busy:this.reading,asked})) return;
+    this.reading=true;this.usageLast=Date.now();
+    cx.spawn(async cx=>{
+      await Promise.all(sources.map(async({id,command,args,parse})=>{
+        try {
+          const {stdout}=await exec(command,args,{cwd:appHome(),timeout:20000});
+          const found=parse(stdout,Date.now());
+          if(found) {this.usage.set(id,{...found,at:Date.now()});cx.notify();}
+        } catch {} // Not installed, signed out or offline.
+      }));
+      this.reading=false;
+      cx.notify();
+    });
   }
 
   watch(cx,data) {
@@ -197,6 +217,17 @@ export default class VremaYok extends View {
     });
   }
 
+  limits(t){
+    const now=Date.now();
+    const logos={claude:()=>svg("icons/claude.svg").text_color(t.muted),codex:()=>image("icons/codex.svg"),agy:()=>image("icons/antigravity.svg")};
+    const line=(label,x)=>mono(label+" "+(x?x.used+"%":"--"),near(x)?t.blocked:t.muted);
+    const cells=sources.map(({id,name})=>({id,name,r:current(this.usage.get(id),now)})).filter(c=>c.r);
+    return row().gap(5).children(cells.map(({id,name,r})=>
+      hit(row().flex_1().h(34).gap(7).justify_center().rounded(5),"usage-"+id,describe(name,r,now),(_,cx)=>this.readUsage(cx,true))
+        .child(logos[id]().size(13).flex_none())
+        .child(col().child(line("5h",r.short)).child(line("wk",r.week)))));
+  }
+
   controls(t,data){
     const action=(id,title,logo)=>row().id("new-"+id).flex_1().h(34).gap(6).justify_center().rounded(5)
       .cursor_pointer().tooltip("Open "+title+" in "+data.path)
@@ -211,7 +242,8 @@ export default class VremaYok extends View {
         action("codex","Codex",image("icons/codex.svg").size(15).flex_none()),
         action("agy","agy",image("icons/antigravity.svg").size(15).flex_none()),
         action("grok","Grok",svg("icons/grok.svg").size(15).flex_none().text_color(t.foreground)),
-        action("shell","Shell",icon("terminal",14))].slice(from,to))));
+        action("shell","Shell",icon("terminal",14))].slice(from,to))))
+      .child(this.limits(t));
   }
 
   legend(t){
