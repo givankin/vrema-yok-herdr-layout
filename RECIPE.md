@@ -19,8 +19,7 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 **Sidebar**, 340px, top to bottom:
 
 - Herdr's own 46px top strip with search and the sidebar button.
-- The cassette, 316 by 152 at full width. The project name is on its label and two reels turn.
-- On macOS, while Spotify has a track: one 26px line with a pause or play icon and `Artist – Title` at 12px, dimmed when paused.
+- The cassette, 316 by 152 at full width. The project name is on its label and two reels turn. On macOS, while Spotify has a track, the label shows its title at 14px bold over the artist at 11px, with a play icon when paused.
 - `S E T L I S T` in 11px Menlo, with edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
 - `L I V E / 06`, the terminal count, with help and new-space buttons. Terminals are grouped under their project, 26px a row. Agents show a status icon, plain shells a prompt icon.
 - `NEW SESSION` and the destination project, then one row of five equal outlined icon buttons: Claude, Codex, agy, Grok, Shell. No labels: the tooltip names each one. Claude, Codex and agy carry two 2px usage meters (Grok only the weekly one) along the bottom inside edge, 5-hour over weekly, in the muted color, turning to the blocked color from 80%. No numbers on the button: percentages and reset times are in its tooltip.
@@ -49,7 +48,7 @@ Every status has its own shape, so color is never the only cue:
 - **Click the header headline** to jump to the agent that has been in that status longest, then the next. It counts the most urgent status present. All idle reads `ONLINE`, no agents reads `STANDBY`.
 - **Drag a setlist row** onto another to move it. An accent line shows where it lands. Edit mode adds rename, move-up and remove buttons. Rename edits the name in its row: Enter or the check saves, Esc cancels, blank restores the folder name. The folder itself is untouched. Removing a shortcut touches no files or sessions.
 - **Add a folder** and it gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web), anything else is abstract. The same folder always gets the same cover.
-- **Click the Spotify line** to play or pause. It is absent when Spotify is closed or stopped. Edit mode shows it with a hide or show button.
+- **Click the cassette** while it shows a Spotify track to play or pause. The reels stop while paused. Edit mode has a button to always show the project name.
 - **Click a Live row** to focus that terminal. Right-click opens Herdr's space menu. `SHARED` appears when two or more agents in one checkout are working or blocked.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
 - **Click the Git line** for the latest commit and up to eight changed files.
@@ -96,7 +95,7 @@ root column
 
 **Files outside its folder:** it writes one SVG per project to `data/vrema-yok/` in the Herdr home, and watches the active checkout, plus its Git folder for a linked worktree.
 
-**Saved state:** `dubplate.setlist.v1` (the setlist, `[{path, name}]`), `vrema.yok.mix`, `vrema.yok.still`, `vrema.yok.legend`, `vrema.yok.spotify` (false hides the Spotify line).
+**Saved state:** `dubplate.setlist.v1` (the setlist, `[{path, name}]`), `vrema.yok.mix`, `vrema.yok.still`, `vrema.yok.legend`, `vrema.yok.spotify` (false keeps the project name on the cassette).
 
 **Art:** three 2700px sky PNGs from `material.mjs`, everything else SVG from `art.mjs`. Both are plain Node scripts, and the results are checked in.
 
@@ -121,7 +120,7 @@ root column
 - Two agents in one project: clicking its row twice visits both, blocked first.
 - Creating a file in the active project changes the Git count within about 5 seconds while the window is active.
 - Shell opens a new tab in the named folder with nothing typed into it.
-- With Spotify playing, its line follows a track change within about 5 seconds, and a click pauses it. Closing Spotify removes the line and does not reopen it.
+- With Spotify playing, the cassette follows a track change within about 5 seconds, and a click pauses it. Closing Spotify brings back the project name and does not reopen it.
 - All three scenes recolor the header, cassette, headings and active row. Pause stops the motion.
-- A renamed project shows its new name in the setlist, Live, on the cassette and by New session.
+- A renamed project shows its new name in the setlist, Live, on the cassette (when no track is showing) and by New session.
 - Dragging the sidebar edge resizes it between 76 and 460px. Below 290px names, buttons and the cassette disappear and numbers and icons remain.

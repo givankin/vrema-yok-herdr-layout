@@ -8,11 +8,11 @@ export const readArgs=tell(["if player state is stopped then return \"\"","set s
   "return (player state as string) & sep & (name of current track) & sep & (artist of current track)"]);
 export const toggleArgs=tell(["playpause"]);
 
-// {playing,label}, or null when there is nothing to show.
+// {playing,title,artist}, or null when there is nothing to show.
 export function parseTrack(stdout) {
-  const [state,name,artist]=String(stdout||"").trim().split("\x1f").map(s=>s.replace(/\s+/g," ").trim());
-  if(!name||(state!=="playing"&&state!=="paused")) return null;
-  return {playing:state==="playing",label:artist?artist+" – "+name:name};
+  const [state,title,artist=""]=String(stdout||"").trim().split("\x1f").map(s=>s.replace(/\s+/g," ").trim());
+  if(!title||(state!=="playing"&&state!=="paused")) return null;
+  return {playing:state==="playing",title,artist};
 }
 
 export const trackDue=({now,last,busy})=>!busy&&now-last>=everyMs;

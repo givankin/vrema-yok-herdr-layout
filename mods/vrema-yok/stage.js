@@ -1,7 +1,7 @@
 // Layered native GPUI scene. Herdr drives orbit, drift, reel rotation and envelopes.
 // No JS frame clock, background subprocess or external resources.
 import {div, svg, image} from "gpui-kit";
-import {h_flex} from "gpui-base";
+import {h_flex, v_flex} from "gpui-base";
 import {attention,following} from "./route.js";
 import {agents, shared, setShared, run, settings, window} from "herdr";
 
@@ -98,17 +98,25 @@ export function panorama(view) {
     .child(div().absolute().left(0).bottom(0).w_full().h(1).bg(`${c.accent}80`));
 }
 
-export function tape(label,path,width,working) {
-  const w=Math.max(160,width-24),sc=w/316, h=152*sc;
+// With a Spotify track the label names it, a click plays or pauses, and the reels stop while it is paused.
+export function tape(label,path,width,working,track,toggle) {
+  const w=Math.max(160,width-24),sc=w/316, h=152*sc, turning=animate()&&(!track||track.playing);
   const root=div().relative().w_full().h(h).flex_none().overflow_hidden()
     .child(abs(0,0).child(rect("tape"+scene(),w,h)));
   for (const [i,x] of [77,239].entries()){
     const d=42*sc;
     root.child(abs((x-21)*sc,59*sc).size(d).child(svg(asset("reel")).size(d).text_color("#ede9da")
-      .when(animate(),el=>el.spin(working?2100+i*500:10200+i*1800))));
+      .when(turning,el=>el.spin(working?2100+i*500:10200+i*1800))));
   }
-  root.child(abs(48*sc,11*sc).w(198*sc).h(34*sc).child(row().size_full()
-    .child(div().flex_1().min_w(0).truncate().font_family("Geist").font_bold().text_size(Math.min(18,15.75*sc))
-      .text_color("#eeeae2").child(label))));
-  return root.tooltip(path||label);
+  const line=(s,size,c)=>div().w_full().min_w(0).truncate().font_family("Geist").text_size(size).text_color(c).child(s);
+  const face=v_flex().flex_1().min_w(0).justify_center();
+  if(track) face.child(line(track.title,Math.min(16,14*sc),"#eeeae2").font_bold().line_height(1.2))
+    .when(!!track.artist,el=>el.child(line(track.artist,Math.min(12.5,11*sc),colors().light).line_height(1.2)));
+  else face.child(line(label,Math.min(18,15.75*sc),"#eeeae2").font_bold());
+  root.child(abs(48*sc,11*sc).w(198*sc).h(34*sc).child(row().size_full().gap(6*sc)
+    .when(!!track&&!track.playing,el=>el.child(svg(asset("play")).size(10*sc).flex_none().text_color(colors().accent)))
+    .child(face)));
+  if(!track) return root.tooltip(path||label);
+  return root.id("tape").cursor_pointer().on_click(toggle)
+    .tooltip([track.title,track.artist].filter(Boolean).join(" · ")+" · Click to "+(track.playing?"pause":"play"));
 }

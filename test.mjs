@@ -218,8 +218,8 @@ test("usage is reread slowly and never shown past its reset",()=>{
 
 test("Spotify track is parsed, and nothing playing gives nothing",()=>{
   const s="\x1f";
-  assert.deepEqual(parseTrack("playing"+s+"Song | One"+s+"Band\n"),{playing:true,label:"Band – Song | One"});
-  assert.deepEqual(parseTrack("paused"+s+"Episode"+s+"\n"),{playing:false,label:"Episode"});
+  assert.deepEqual(parseTrack("playing"+s+"Song | One"+s+"Band\n"),{playing:true,title:"Song | One",artist:"Band"});
+  assert.deepEqual(parseTrack("paused"+s+"Episode"+s+"\n"),{playing:false,title:"Episode",artist:""});
   for(const bad of ["","\n",undefined,"stopped"+s+"a"+s+"b","playing"+s+s+"b","oops"])assert.equal(parseTrack(bad),null);
   for(const args of [readArgs,toggleArgs])assert(args[1].startsWith("/usr/bin/pgrep -xq Spotify || exit 0;"));
   assert.deepEqual([trackDue({now:5000,last:0}),trackDue({now:4999,last:0}),trackDue({now:9000,last:0,busy:true})],[true,false,false]);
