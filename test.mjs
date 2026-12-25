@@ -57,7 +57,7 @@ test("all three animated scenes and project artwork are bundled",async()=>{
  for(const svg of assets)assert((await readFile(new URL("./mods/vrema-yok/"+svg+".svg",import.meta.url),"utf8")).startsWith("<svg"));
 });
 
-import {groupSessions,newSession,grokCommand,reorder,rename,urgent,attention,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
+import {groupSessions,newSession,grokCommand,reorder,rename,urgent,attention,badge,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
 test("drag up, down, or outside without mutating saved rows",()=>{
  const rows=["a","b","c"].map(path=>({path}));
  assert.deepEqual(reorder(rows,"c","a"),[rows[2],rows[0],rows[1]]);
@@ -104,6 +104,8 @@ test("urgency ranks blocked, done, working, idle and then the longest wait",()=>
  assert.equal(urgent([undefined]),null);
  assert.deepEqual(attention(list).rows.map(x=>x.id),[5,4,3]);
  assert.deepEqual(attention([]),{status:null,rows:[]});
+ assert.equal(badge([{status:"blocked"},{status:"done"},{status:"blocked"}]),"2");
+ assert.equal(badge([{status:"working"}]),null);assert.equal(badge([]),null);
  assert.deepEqual(list,saved);
 });
 test("project clicks start at the most urgent agent, then cycle",()=>{

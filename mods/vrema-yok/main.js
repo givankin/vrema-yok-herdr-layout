@@ -1,8 +1,8 @@
-import {reorder,rename,groupSessions,newSession,grokCommand,urgent,nextSession,isShared} from "./route.js";
+import {reorder,rename,groupSessions,newSession,grokCommand,urgent,badge,nextSession,isShared} from "./route.js";
 import {asset,colors,tape,panorama,animate} from "./stage.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
-import { checking, home, knownAgents, exec, agents, spaces, panes, focused, theme as herdrTheme, window, run, settings, shared, setShared, props, pickFolder, openOverlay, watchFolder, appHome, readTextFile, writeTextFile } from "herdr";
+import { checking, home, knownAgents, exec, agents, spaces, panes, focused, theme as herdrTheme, window, run, settings, shared, setShared, props, pickFolder, openOverlay, watchFolder, appHome, readTextFile, writeTextFile, setBadge } from "herdr";
 import { sleeve, sleeveFile } from "./cover.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
@@ -56,10 +56,22 @@ export default class VremaYok extends View {
     this.usage=new Map();this.usageLast=0;
     if(checking()) return;
     cx.timer.every(1000,cx=>{
+      this.dock(badge(agents())); // Not on render: a window in the background rarely renders.
       const w=window();
       if(w?.visible && w?.active && refreshDue({now:Date.now(),last:this.last,dirty:this.dirty,busy:this.busy})) this.refresh(cx,true);
       if(w?.visible && w?.active) this.readUsage(cx);
     });
+  }
+
+  dock(value) {
+    if(this.badge===value) return;
+    this.badge=value;
+    setBadge(value);
+  }
+
+  // Leaving the layout takes the badge along.
+  async close() {
+    if(!this.stage) this.dock(null);
   }
 
   toast(cx,value) {

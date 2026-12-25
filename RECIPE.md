@@ -32,6 +32,8 @@ Below 290px the sidebar becomes a rail with numbers and icons only.
 
 ## How it behaves
 
+- On macOS the Dock badge shows how many agents are blocked, checked every second even in the background. It clears when none are, or when the layout is left.
+
 Every status has its own shape, so color is never the only cue:
 
 | Status | Icon | Color |
@@ -83,7 +85,7 @@ root column
 
 **Shipped with Herdr:** the `sheet-side`, `sheet-tabs`, `sheet-pane`, `files`, `changes`, `menu` and `worktree` mods, icons from `workspace-chrome`, and program icons from `icons/`.
 
-**From `herdr`:** `spaces`, `panes`, `agents`, `focused`, `knownAgents`, `exec`, `watchFolder`, `readTextFile`, `writeTextFile`, `pickFolder`, `openOverlay`, `shared`, `setShared`, `settings`, `window`, `theme`, `run`, `props`, `home`, `appHome`, `checking`.
+**From `herdr`:** `spaces`, `panes`, `agents`, `focused`, `knownAgents`, `exec`, `watchFolder`, `readTextFile`, `writeTextFile`, `pickFolder`, `openOverlay`, `shared`, `setShared`, `settings`, `window`, `theme`, `run`, `props`, `home`, `appHome`, `checking`, `setBadge`.
 
 **Commands:** `agent.focus`, `pane.focus`, `space.new`, `space.select`, `tab.new`, `layout.resize`, `layout.switch`.
 

@@ -26,6 +26,9 @@ export function attention(agents){
   return {status,rows:agents.filter(a=>a.status===status).sort(byUrgency)};
 }
 
+// The Dock badge: how many agents wait for an answer, or null for no badge.
+export const badge=agents=>String(agents.filter(a=>a.status==="blocked").length||"")||null;
+
 // From outside, take the first row. From one of the rows, step to the next and wrap.
 export const following=(rows,current)=>rows[(rows.findIndex(current)+1)%rows.length];
 
