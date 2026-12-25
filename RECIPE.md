@@ -20,8 +20,8 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 
 - Herdr's own 46px top strip with search and the sidebar button.
 - The cassette, 316 by 152 at full width. The project name is on its label and two reels turn. On macOS, while Spotify has a track, the label shows its title at 14px bold over the artist at 11px, with a play icon when paused.
-- `S E T L I S T` in 11px Menlo, with edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
-- `L I V E / 06`, the terminal count, with help and new-space buttons. Terminals are grouped under their project, 26px a row. Agents show a status icon, plain shells a prompt icon.
+- `S E T L I S T` in 11px Menlo, with help, edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
+- `E L S E W H E R E`, only when some session belongs to no setlist project: 26px rows grouped by folder. Agents show a status icon, plain shells a prompt icon.
 - `NEW SESSION` and the destination project, then one row of five equal outlined icon buttons: Claude, Codex, agy, Grok, Shell. No labels: the tooltip names each one. Claude, Codex and agy carry two 2px usage meters (Grok only the weekly one) along the bottom inside edge, 5-hour over weekly, in the muted color, turning to the blocked color from 80%. No numbers on the button: percentages and reset times are in its tooltip.
 - A Git line: branch, `2 changed` or `Clean`, and a worktree button.
 - Herdr's own 34px foot.
@@ -47,12 +47,13 @@ Every status has its own shape, so color is never the only cue:
 - **Click a project** to focus its most urgent agent, the longest-waiting first. Click again for the next. With only shells it cycles through those. With nothing open it creates a space there.
 - **Click the header headline** to jump to the agent that has been in that status longest, then the next. It counts the most urgent status present. All idle reads `ONLINE`, no agents reads `STANDBY`.
 - **Drag a setlist row** onto another to move it. An accent line shows where it lands. Edit mode adds rename, move-up and remove buttons. Rename edits the name in its row: Enter or the check saves, Esc cancels, blank restores the folder name. The folder itself is untouched. Removing a shortcut touches no files or sessions.
-- **Add a folder** and it gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web), anything else is abstract. The same folder always gets the same cover.
+- **Add a folder** and it gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web, brain), anything else is abstract. The same folder always gets the same cover.
 - **Click the cassette** while it shows a Spotify track to play or pause. The reels stop while paused. Edit mode has a button to always show the project name.
-- **Click a Live row** to focus that terminal. Right-click opens Herdr's space menu. `SHARED` appears when two or more agents in one checkout are working or blocked.
+- **Right-click a setlist row** for Herdr's space menu. `SHARED` appears on it when two or more agents in that checkout are working or blocked.
+- **Click an Elsewhere row** to focus that terminal. These are sessions in other folders or on other machines, and empty spaces.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
 - **Click the Git line** for the latest commit and up to eight changed files.
-- A status legend shows until `Got it` is pressed. The ? beside Live brings it back.
+- A status legend shows until `Got it` is pressed. The ? beside Setlist brings it back.
 - Buttons look the same at rest. Hover brings the accent border, press the tint.
 - Reels, iris, drift and meter move faster while agents work. Pause stops all of them.
 
@@ -109,7 +110,7 @@ root column
 - On macOS `watchFolder` reports ignored folders as well. Skip `node_modules`, `.git/objects` and lock files, and read Git at most every 3 seconds. Keep a 30 second poll, since a watch can be lost.
 - After `await`, check again that the project has not changed before opening a tab in it.
 - Herdr caches images, so new cover art needs a new file name.
-- Built and tested on macOS with Herdr Desktop 0.1.21. New sessions, projects and Git are local only. Remote terminals appear in Live.
+- Built and tested on macOS with Herdr Desktop 0.1.21. New sessions, projects and Git are local only. Remote terminals appear in Elsewhere.
 - An agent that is not installed still has its button. Clicking it shows a message. Herdr may cache Grok as missing after it is installed; the Grok button still starts it when `grok` or `~/.local/bin/grok` runs.
 
 ## Done when
@@ -122,5 +123,5 @@ root column
 - Shell opens a new tab in the named folder with nothing typed into it.
 - With Spotify playing, the cassette follows a track change within about 5 seconds, and a click pauses it. Closing Spotify brings back the project name and does not reopen it.
 - All three scenes recolor the header, cassette, headings and active row. Pause stops the motion.
-- A renamed project shows its new name in the setlist, Live, on the cassette (when no track is showing) and by New session.
+- A renamed project shows its new name in the setlist, on the cassette (when no track is showing) and by New session.
 - Dragging the sidebar edge resizes it between 76 and 460px. Below 290px names, buttons and the cassette disappear and numbers and icons remain.

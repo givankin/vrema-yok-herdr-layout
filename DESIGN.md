@@ -8,7 +8,7 @@ Industrial, worn hardware and cyberpunk. Keep the dark cassette, distressed lett
 
 ## Decisions
 
-- The setlist is the starting point. Live sessions are grouped by physical checkout across spaces. Separate worktrees stay distinct. Never merge a remote machine with the local checkout.
+- The setlist is the starting point. Sessions are matched to it by physical checkout across spaces. A separate Live list repeated it and was removed. Only sessions outside the setlist are listed, under Elsewhere. Separate worktrees stay distinct. Never merge a remote machine with the local checkout.
 - New session opens a fresh tab inside the selected local project. Keep the destination visible. Never send text into the focused shell. An earlier clipboard workflow left prompts in zsh.
 - Cue forms, copy prompts, automatic handoffs and a commit histogram were tried and removed. They took up space without helping.
 - Agent status uses shapes, explained once in a legend, not words.

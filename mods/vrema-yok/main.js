@@ -27,6 +27,7 @@ const spotifyOn=()=>shared(spotifyKey)!==false;
 const statusIcon=(status,size=14)=>svg(asset(status==="working"?"reel":status)).size(size).flex_none()
   .text_color(theme()[status]||theme().dim)
   .when(status==="working"&&animate(),el=>el.spin(1800));
+const spaceMenu=id=>openOverlay({mod:"menu",kind:"popup",width:200,height:260,props:{tab:"space",target:{id}}});
 const meaning={blocked:"Blocked, needs your input",done:"Done, not looked at yet",working:"Working",idle:"Idle, waiting for a prompt"};
 // Setlist path to the folder it really is, filled on each full check. The saved path never changes.
 const reals=new Map();
@@ -305,7 +306,7 @@ export default class VremaYok extends View {
     return col().flex_none().mx(12).mb(8).px(10).py(7).gap(3).rounded(5).bg(t.surface).border_1().border_color(t.input)
       .child(row().h(22).child(mono("AGENT STATUS",t.accent).flex_1())
         .child(hit(row().h(22).px(7).rounded(4).child(text("Got it",t.foreground,12).font_medium()),"legend-close",
-          "Hide. The ? next to Live brings it back",()=>setShared(legendKey,true))))
+          "Hide. The ? next to Setlist brings it back",()=>setShared(legendKey,true))))
       .child(row().child(entry("blocked","Needs your input")).child(entry("done","Done, not seen")))
       .child(row().child(entry("working","Working")).child(entry("idle","Ready for a prompt")));
   }
@@ -328,31 +329,33 @@ export default class VremaYok extends View {
         .when(dirty>8,c=>c.child(text("+"+(dirty-8)+" more",t.dim,12)))));
   }
 
-  live(t,s,locations,rail){
-    const groups=groupSessions(locations);
+  // Sessions no setlist row leads to: other folders, other machines and empty spaces. Usually nothing.
+  elsewhere(t,s,locations,rail){
+    const roots=list().map(real);
+    const listed=e=>!e.machine&&roots.some(r=>e.path===r||!this.roots.has(e.cwd)&&e.cwd.startsWith(r+"/"));
+    const groups=groupSessions(locations.filter(e=>!listed(e)));
+    const empty=s.all.filter(space=>!locations.some(l=>l.space===space.id));
+    if(!groups.length&&!empty.length) return null;
     return col().gap(2).flex_none()
-      .child(row().h(29).child(mono(rail?"LIVE":"L I V E   /   "+String(locations.length).padStart(2,"0"),t.accent).flex_1())
-        .when(!rail,el=>el.child(hit(row().size(25).flex_none().justify_center().rounded(5).text_color(t.muted)
-          .child(svg(asset("help")).size(14)),"legend-toggle","What the status icons mean",()=>setShared(legendKey,shared(legendKey)!==true)))
-          .child(glyph("plus","space-new","New space",()=>run("space.new")))))
+      .child(row().h(29).child(mono(rail?"ELSE":"E L S E W H E R E",t.accent)))
       .children(groups.map((g,i)=>{
         const name=g.path?(g.machine?g.machine+" / "+base(g.path):nameFor(g.path)):"Sessions";
         return col().flex_none().gap(1)
-          .when(!rail,el=>el.child(row().px(6).h(24).gap(6).child(text(name,t.foreground,12).font_semibold().flex_1().tooltip(g.path||name))
-            .when(isShared(g.rows),c=>c.child(mono("SHARED",t.blocked).tooltip("Multiple agents have work in progress here")))))
+          .when(!rail,el=>el.child(row().px(6).h(24).child(text(name,t.foreground,12).font_semibold().flex_1().tooltip(g.path||name))))
           .children(g.rows.map((e,j)=>{
             const agent=e.agent, label=agent?.pane_name||agent?.program.name||e.title;
             const desc=e.tab?label+" · "+e.tab:label;
             const status=agent?.status;
             return hit(row().h(26).gap(6).pl(rail?3:15).pr(5).rounded(4).bg(e.active?t.selected:t.chrome),
               "session-"+e.pane,name+" · "+desc+(status?" · "+meaning[status]:""),()=>agent?run("agent.focus",{terminal:agent.address}):run("pane.focus",{pane:e.pane}))
-              .on_mouse_down("right",()=>openOverlay({mod:"menu",kind:"popup",width:200,height:260,props:{tab:"space",target:{id:e.space}}}))
+              .on_mouse_down("right",()=>spaceMenu(e.space))
               .child(status?statusIcon(status):icon("terminal",14).text_color(t.dim))
               .child(text(rail?index(i)+"."+String(j+1):desc,e.active?t.foreground:t.muted,12).flex_1());
           }));
       }))
-      .children(s.all.filter(space=>!locations.some(l=>l.space===space.id)).map(space=>
-        hit(row().h(26).child(text(space.name,t.muted,12)),"other-"+space.id,space.name,()=>run("space.select",{id:space.id}))));
+      .children(empty.map(space=>
+        hit(row().h(26).px(6).rounded(4).child(text(space.name,t.muted,12)),"other-"+space.id,space.name,()=>run("space.select",{id:space.id}))
+          .on_mouse_down("right",()=>spaceMenu(space.id))));
   }
 
   // Shown in edit mode only. The track itself is on the cassette.
@@ -407,15 +410,19 @@ export default class VremaYok extends View {
     const projects=list(),from=projects.findIndex(p=>p.path===this.drag);
     return col().flex_none().gap(1)
       .child(row().h(30).gap(3).child(mono(rail?"SET":"S E T L I S T",t.accent).flex_1())
-        .when(!rail,el=>el.child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.saveName(cx);this.manage=!this.manage;cx.notify();}))
+        .when(!rail,el=>el.child(hit(row().size(25).flex_none().justify_center().rounded(5).text_color(t.muted)
+          .child(svg(asset("help")).size(14)),"legend-toggle","What the status icons mean",()=>setShared(legendKey,shared(legendKey)!==true)))
+          .child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.saveName(cx);this.manage=!this.manage;cx.notify();}))
           .child(glyph("folder-plus","pin","Add a project folder",(_,cx)=>this.pin(cx)))))
       .children(projects.map((p,i)=>{
         const active=real(p)===this.data?.path,edit=this.manage&&!rail;
         if(edit&&this.renaming?.path===p.path)return this.nameRow(t,p,i);
-        const status=urgent(locations.filter(e=>!e.machine&&e.path===real(p)).map(e=>e.agent));
+        const here=locations.filter(e=>!e.machine&&e.path===real(p));
+        const status=urgent(here.map(e=>e.agent)),menu=here.find(e=>e.active)||here[0];
         return row().gap(2).h(32).flex_none()
           .child(row().id("pin-"+p.path).relative().flex_1().h(32).gap(8).px(6).rounded(4).cursor_pointer()
-            .bg(active?t.tint:t.chrome).hover(st=>st.bg(t.hover)).tooltip(p.path+(status?" · "+meaning[status]:"")+" · Drag to reorder")
+            .bg(active?t.tint:t.chrome).hover(st=>st.bg(t.hover)).tooltip(p.path+(status?" · "+meaning[status]:"")+(here.length>1?" · "+here.length+" sessions, click to cycle":"")+" · Drag to reorder")
+            .when(!!menu,c=>c.on_mouse_down("right",()=>spaceMenu(menu.space)))
             .on_mouse_down("left",(_,cx)=>{this.drag=p.path;this.over=p.path;cx.notify();})
             .on_mouse_move((e,cx)=>{
               if(!this.drag)return;
@@ -435,6 +442,7 @@ export default class VremaYok extends View {
             .child(mono(index(i),active?t.accent:t.dim))
             .when(!rail,c=>c.child(image(this.sleeves.get(p.path)||asset("spare")).size(24).rounded(3).flex_none())
               .child(text(p.name,active?t.foreground:t.muted,13).flex_1().font_medium()))
+            .when(!rail&&isShared(here),c=>c.child(mono("SHARED",t.blocked).flex_none().tooltip("Multiple agents have work in progress here")))
             .when(!!status,c=>c.child(statusIcon(status)))
             .when(!rail,c=>c
               .when(active,e=>e.child(svg(asset("play")).size(10).text_color(t.accent)))))
@@ -451,6 +459,7 @@ export default class VremaYok extends View {
     this.refresh(cx);
     this.covers(cx);
     const t=theme(),s=session(),data=this.data,rail=this.width<290,locations=this.locations(s);
+    const others=this.elsewhere(t,s,locations,rail);
     return col().id("vrema-yok").size_full().bg(t.chrome).text_color(t.muted)
       .on_size_change((size,cx)=>{this.width=size.width/(Number(settings().zoom)||1);cx.notify();})
       .on_mouse_up("left",(_,cx)=>this.clearDrag(cx))
@@ -461,7 +470,7 @@ export default class VremaYok extends View {
           spotifyOn()?this.track:null,(_,cx)=>this.playPause(cx))))
         .when(!rail&&!!this.manage&&window()?.platform==="macos",c=>c.child(this.spotifySwitch(t)))
         .child(this.setlist(t,rail,locations))
-        .child(this.live(t,s,locations,rail)))
+        .when(!!others,c=>c.child(others)))
       .when(!rail,c=>c
         .when(shared(legendKey)!==true,el=>el.child(this.legend(t)))
         .when(!!data,el=>el.child(this.controls(t,data)))

@@ -133,7 +133,7 @@ test("file changes trigger throttled reads and ignore dependency and lock noise"
 import {sleeve,sleeveFile,motif} from "./mods/vrema-yok/cover.js";
 test("added folders get a stable cover with a safe file name",()=>{
  assert.equal(sleeve("/p/camera"),sleeve("/p/camera"));
- assert.deepEqual(["/p/camera","/p/webcam-wall","/p/website","/p/photo-board","/p/My Synth","/p/cli-tools"].map(motif),["aperture","aperture","globe","wall","levels","prompt"]);
+ assert.deepEqual(["/p/camera","/p/webcam-wall","/p/website","/p/photo-board","/p/My Synth","/p/cli-tools","/p/brain"].map(motif),["aperture","aperture","globe","wall","levels","prompt","brain"]);
  assert.notEqual(sleeveFile("/a/app"),sleeveFile("/b/app"));
  const seen=new Set();
  for(const path of ["/","/p/Ünïcode ☃","/p/日本","/p/a\"<b>&/../x",...Array.from({length:300},(_,i)=>"/p/x"+i)]){

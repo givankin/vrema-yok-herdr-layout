@@ -17,6 +17,13 @@ const motifs={
   pad:(p,v)=>box(24,6,16,52,p)+box(6,24,52,16,p)+circle(32,32,5+v,dark),
   prompt:(p,v)=>line("M10 14L30 32L10 50",p,8)+box(34,46,20,7,v%2?p:"#f4efe4"),
   globe:(p,v)=>ring(32,32,27,p,4)+`<ellipse cx="32" cy="32" rx="${10+v*2}" ry="27" fill="none" stroke="${p}" stroke-width="4"/>`+line("M5 32H59",p,4),
+  // One half with its folds, mirrored. The gap between the halves is the background.
+  brain:p=>{
+    const half=circle(23,15,9,p)+circle(13,24,9,p)+circle(12,38,9,p)+circle(22,49,10,p)+box(14,16,16.5,38,p)+
+      line("M31 24H24Q19 24 19 18M5 31H14Q20 31 20 36M31 40H25Q20 40 20 47",dark,3);
+    const side=`<g clip-path="url(#h)">${half}</g>`;
+    return '<clipPath id="h"><path d="M0 0H30.5V64H0Z"/></clipPath>'+side+`<g transform="translate(64) scale(-1 1)">${side}</g>`;
+  },
   dots:(p,v)=>arr(4,y=>arr(4,x=>circle(11+x*14,11+y*14,2+(x*3+y*5+v)%5,p))),
   shards:(p,v)=>turn(90*v,path("M0 0H64L0 40Z",p)+path("M64 14V64H10Z",p)),
   moon:(p,v)=>circle(32,32,28,p)+circle(24+v*5,24,20,dark)+circle(50,50,4,"#f4efe4"),
@@ -30,7 +37,8 @@ const themes=[
   [["audio","sound","music","synth","drum","mix","radio"],"levels"],
   [["game","play","arcade"],"pad"],
   [["cli","tool","script","bot","agent","terminal"],"prompt"],
-  [["web","site","page","browser","blog"],"globe"]
+  [["web","site","page","browser","blog"],"globe"],
+  [["brain","mind","memory","neuro"],"brain"]
 ];
 const abstract=["dots","shards","moon","stairs","petals","beam"];
 
