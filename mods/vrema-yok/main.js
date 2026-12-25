@@ -6,6 +6,7 @@ import { checking, home, knownAgents, exec, agents, spaces, panes, focused, them
 import { sleeve, sleeveFile } from "./cover.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
+import { shell, readArgs, toggleArgs, parseTrack, trackDue } from "./spotify.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
 const row=()=>h_flex().items_center().min_w(0);
@@ -20,6 +21,9 @@ const list=()=>{const saved=shared(key);return Array.isArray(saved)?saved:[];};
 const index=n=>String(n+1).padStart(2,"0");
 // The legend explains these once. "vrema.yok.legend" remembers that it was dismissed.
 const legendKey="vrema.yok.legend";
+// Spotify line under the cassette. On unless this is false.
+const spotifyKey="vrema.yok.spotify";
+const spotifyOn=()=>shared(spotifyKey)!==false;
 const statusIcon=(status,size=14)=>svg(asset(status==="working"?"reel":status)).size(size).flex_none()
   .text_color(theme()[status]||theme().dim)
   .when(status==="working"&&animate(),el=>el.spin(1800));
@@ -54,12 +58,14 @@ export default class VremaYok extends View {
     this.sleeves=new Map();
     this.width=340;
     this.usage=new Map();this.usageLast=0;
+    this.track=null;this.trackLast=0;this.trackSeq=0;
     if(checking()) return;
     cx.timer.every(1000,cx=>{
       this.dock(badge(agents())); // Not on render: a window in the background rarely renders.
       const w=window();
       if(w?.visible && w?.active && refreshDue({now:Date.now(),last:this.last,dirty:this.dirty,busy:this.busy})) this.refresh(cx,true);
       if(w?.visible && w?.active) this.readUsage(cx);
+      if(w?.visible && w?.platform==="macos") this.readTrack(cx);
     });
   }
 
@@ -116,6 +122,33 @@ export default class VremaYok extends View {
       }));
       this.reading=false;
       cx.notify();
+    });
+  }
+
+  readTrack(cx) {
+    if(checking()||!spotifyOn()||this.width<290||!trackDue({now:Date.now(),last:this.trackLast,busy:this.trackBusy})) return;
+    this.trackBusy=true;this.trackLast=Date.now();
+    const seq=this.trackSeq;
+    cx.spawn(async cx=>{
+      let track=null;
+      try {track=parseTrack((await exec(shell,readArgs,{cwd:appHome(),timeout:20000})).stdout);} catch {}
+      this.trackBusy=false;
+      if(seq!==this.trackSeq) return; // Clicked meanwhile, so this reading is old.
+      if(JSON.stringify(track)===JSON.stringify(this.track)) return;
+      this.track=track;
+      cx.notify();
+    });
+  }
+
+  // Shows the new state at once. The next reading corrects it if Spotify did not follow.
+  playPause(cx) {
+    if(!this.track) return;
+    this.track={...this.track,playing:!this.track.playing};
+    this.trackSeq++;this.trackLast=Date.now();
+    cx.notify();
+    cx.spawn(async ()=>{
+      try {if((await exec(shell,toggleArgs,{cwd:appHome(),timeout:20000})).code) this.trackLast=0;}
+      catch {this.trackLast=0;}
     });
   }
 
@@ -322,6 +355,23 @@ export default class VremaYok extends View {
         hit(row().h(26).child(text(space.name,t.muted,12)),"other-"+space.id,space.name,()=>run("space.select",{id:space.id}))));
   }
 
+  // Edit mode keeps the row visible, so the line can be turned back on.
+  spotify(t){
+    const on=spotifyOn(),track=on?this.track:null;
+    if(window()?.platform!=="macos"||(!track&&!this.manage)) return null;
+    return row().h(26).gap(2).flex_none()
+      .child(track
+        ?hit(row().flex_1().h(26).gap(8).px(6).rounded(4),"spotify",track.label+" · "+(track.playing?"Pause":"Play")+" Spotify",(_,cx)=>this.playPause(cx))
+          .child(svg(asset(track.playing?"pause":"play")).size(10).flex_none().text_color(track.playing?t.accent:t.dim))
+          .child(text(track.label,track.playing?t.foreground:t.dim,12).flex_1())
+        :text(on?"Spotify: nothing playing":"Spotify line is off",t.dim,12).flex_1().px(6))
+      .when(!!this.manage,el=>el.child(glyph(on?"minus":"plus","spotify-toggle",on?"Hide the Spotify line":"Show the Spotify line",(_,cx)=>{
+        this.track=null;this.trackSeq++;this.trackLast=0;
+        setShared(spotifyKey,!on);
+        cx.notify();
+      })));
+  }
+
   startRename(p,cx){
     this.saveName(cx);
     const input=InputState.new({value:p.name});
@@ -406,6 +456,7 @@ export default class VremaYok extends View {
     this.refresh(cx);
     this.covers(cx);
     const t=theme(),s=session(),data=this.data,rail=this.width<290,locations=this.locations(s);
+    const music=rail?null:this.spotify(t);
     return col().id("vrema-yok").size_full().bg(t.chrome).text_color(t.muted)
       .on_size_change((size,cx)=>{this.width=size.width/(Number(settings().zoom)||1);cx.notify();})
       .on_mouse_up("left",(_,cx)=>this.clearDrag(cx))
@@ -413,6 +464,7 @@ export default class VremaYok extends View {
       .child(col().id("tracks").flex_1().min_h(0).px(rail?8:12).py(3).gap(7)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .when(!rail,c=>c.child(tape(data?nameFor(data.path):s.active?.name||"Vremå Yok",data?.path,this.width,s.active?.status==="working")))
+        .when(!!music,c=>c.child(music))
         .child(this.setlist(t,rail,locations))
         .child(this.live(t,s,locations,rail)))
       .when(!rail,c=>c

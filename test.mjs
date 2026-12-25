@@ -7,6 +7,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
+import {parseTrack,trackDue,readArgs,toggleArgs} from "./mods/vrema-yok/spotify.js";
 
 async function exec(cmd,args,options){
   try{return {code:0,...await promisify(execFile)(cmd,args,options)};}
@@ -213,4 +214,13 @@ test("usage is reread slowly and never shown past its reset",()=>{
   assert.equal(near({used:80}),true);
   assert.equal(near({used:79}),false);
   assert.equal(describe("Codex",current(entry,1000),1000),"Codex\nWeek: 40% used");
+});
+
+test("Spotify track is parsed, and nothing playing gives nothing",()=>{
+  const s="\x1f";
+  assert.deepEqual(parseTrack("playing"+s+"Song | One"+s+"Band\n"),{playing:true,label:"Band – Song | One"});
+  assert.deepEqual(parseTrack("paused"+s+"Episode"+s+"\n"),{playing:false,label:"Episode"});
+  for(const bad of ["","\n",undefined,"stopped"+s+"a"+s+"b","playing"+s+s+"b","oops"])assert.equal(parseTrack(bad),null);
+  for(const args of [readArgs,toggleArgs])assert(args[1].startsWith("/usr/bin/pgrep -xq Spotify || exit 0;"));
+  assert.deepEqual([trackDue({now:5000,last:0}),trackDue({now:4999,last:0}),trackDue({now:9000,last:0,busy:true})],[true,false,false]);
 });
