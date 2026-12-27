@@ -1,4 +1,4 @@
-import { rowId } from "./areas.js";
+import { rowId } from "./setlist.js";
 export function reorder(rows,from,to){
   const a=rows.findIndex(p=>rowId(p)===from), b=rows.findIndex(p=>rowId(p)===to);
   if(a<0||b<0||a===b)return rows;
@@ -7,7 +7,7 @@ export function reorder(rows,from,to){
   return result;
 }
 
-// A blank name goes back to the fallback, usually the folder name.
+// A blank name goes back to the folder name.
 export function rename(rows,id,name,fallback){
   const clean=name.replace(/\s+/g," ").trim().slice(0,80)||fallback;
   return rows.some(p=>rowId(p)===id&&p.name!==clean)?rows.map(p=>rowId(p)===id?{...p,name:clean}:p):rows;
@@ -40,7 +40,7 @@ export function stops(entries){
 }
 export const nextSession=entries=>following(stops(entries),e=>e.active);
 
-// Two busy agents in one checkout can trip over each other. An area may span several, so compare by checkout.
+// Two busy agents in one checkout can trip over each other. A space may span several, so compare by checkout.
 export const isShared=entries=>{
   const busy=entries.filter(e=>["working","blocked"].includes(e.agent?.status)).map(e=>e.path);
   return new Set(busy).size<busy.length;
@@ -59,7 +59,7 @@ export async function grokCommand(exec,homeDir){
 
 export async function newSession(target,path,session,knownAgents,run,available){
   const first=session(),space=first.active;
-  if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local area");
+  if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local project");
   const args={space:space.id,folder:path,focus:true};
   if(target!=="shell"){
     if(!["claude","codex","agy","grok"].includes(target))throw new Error("Unknown agent");

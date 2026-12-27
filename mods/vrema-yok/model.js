@@ -28,9 +28,6 @@ export async function identify(exec,path,projects) {
   return {path:nearest(projects,cwd)?.path || cwd,git:false};
 }
 
-// The main checkout of a linked worktree, or null.
-export const mainCheckout=identity=>/^(.+)\/\.git\/worktrees\/[^/]+$/.exec(identity.gitDir||"")?.[1]||null;
-
 // A linked worktree keeps its HEAD and index outside the checkout.
 export const watchRoots = data => !data?.git ? [] :
   contains(data.path,data.gitDir) ? [data.path] : [data.path,data.gitDir];

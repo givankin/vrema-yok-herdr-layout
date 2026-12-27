@@ -5,7 +5,7 @@ import {promisify} from "node:util";
 import {mkdtemp, mkdir, writeFile, rm, symlink, readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {parseStatus, physical, identify, mainCheckout, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
+import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
 import {parseTrack,trackDue,readArgs,toggleArgs} from "./mods/vrema-yok/spotify.js";
 
@@ -42,7 +42,6 @@ test("real Git, aliased checkout, subfolder, detached worktree, plain project an
   await g("worktree","add","--detach",work);
   const b=await id(work);assert.notEqual(a.path,b.path);assert.equal((await inspect(exec,b)).branch,"detached");
   assert.deepEqual(watchRoots(a),[a.path]);
-  assert.equal(mainCheckout(a),null);assert.equal(mainCheckout(b),a.path);
   assert.deepEqual(watchRoots(b),[b.path,join(a.path,".git","worktrees","mix")]);
   await writeFile(join(repo,"track 1"),"two");
   const data=await inspect(exec,a);assert.equal(data.files.length,1);assert.equal(data.subject,"Take one");
@@ -224,49 +223,32 @@ test("Spotify track is parsed, and nothing playing gives nothing",()=>{
   assert.deepEqual([trackDue({now:5000,last:0}),trackDue({now:4999,last:0}),trackDue({now:9000,last:0,busy:true})],[true,false,false]);
 });
 
-import {areaOf,destination,addFolder,splitFolder,blankArea,rowId,foldersOf} from "./mods/vrema-yok/areas.js";
-test("a space belongs to an area by name, then by starting folder",()=>{
-  const rows=[{path:"/p/research",name:"Research"},{path:"/p/brain",name:"brain"},{path:"/p/player",name:"Dandy",folders:[{path:"/p/controller",name:"C"}]},
-    {id:"area-1",path:"/p/brain",name:"Health"},{path:"/p/brain/deep",name:"Deep"},{path:"/h",name:"Home"}];
-  const at=(name,folder,extra={},main)=>areaOf({name,named:true,machine:null,...extra},rows,[folder,main].filter(Boolean),{home:"/h"})?.name;
-  assert.equal(at("Research","/p/research"),"Research");
-  assert.equal(at("Old name","/p/controller/src"),"Dandy");
-  assert.equal(at("Health","/p/brain"),"Health");
-  assert.equal(at("x","/p/brain"),"brain");
-  assert.equal(at("x","/p/brain/deep/er"),"Deep");
-  assert.equal(at("Research","/p/brain"),"Research");
-  assert.equal(at("Research","/p/brain",{named:false}),"brain");
-  assert.equal(at("x","/w/mix",{},"/p/player"),"Dandy");
-  assert.equal(at("x","/h"),"Home");assert.equal(at("x","/h/stuff"),undefined);
-  assert.equal(at("Research","/p/research",{machine:"vps"}),undefined);
-  assert.equal(areaOf({name:"x",machine:null},[{path:"/link",name:"L"}],["/real"],{real:p=>p==="/link"?"/real":p}).name,"L");
-});
-test("a new session starts in the pick, the focused folder, or the first folder of its area",()=>{
-  const area={path:"/p/a",name:"A",folders:[{path:"/p/b",name:"B"}]};
-  const go=o=>destination(area,o).path;
-  assert.equal(go({}),"/p/a");assert.equal(go({focus:"/p/b"}),"/p/b");
-  assert.equal(go({focus:"/p/elsewhere"}),"/p/a");
-  assert.equal(go({focus:"/p/b",picked:"/p/a"}),"/p/a");assert.equal(go({picked:"/gone"}),"/p/a");
-  assert.deepEqual(destination(area,{at:["/w/a","/p/a"]}),{options:["/w/a","/p/a","/p/b"],path:"/w/a"});
-  assert.deepEqual(destination(area,{at:["/other"]}).options,["/p/a","/p/b"]);
-});
-test("areas merge by folder and split back without losing anything",()=>{
-  const rows=[{path:"/a",name:"A"},{path:"/b",name:"Bee",extra:1},{path:"/c",name:"C",folders:[{path:"/d",name:"D"}]}],before=JSON.stringify(rows);
-  const merged=addFolder(rows,"/a",{path:"/c"});
-  assert.deepEqual(merged,[{path:"/a",name:"A",folders:[{path:"/c",name:"C"},{path:"/d",name:"D"}]},rows[1]]);
-  assert.equal(addFolder(merged,"/a",{path:"/d"}),merged);assert.equal(addFolder(rows,"/a",{path:"/a"}),rows);
-  assert.deepEqual(addFolder(rows,"/b",{path:"/d"}).slice(1),[{path:"/b",name:"Bee",extra:1,folders:[{path:"/d",name:"D"}]},{path:"/c",name:"C"}]);
-  assert.deepEqual(addFolder(rows,"/a",{path:"/new"})[0].folders,[{path:"/new",name:"new"}]);
-  assert.deepEqual(splitFolder(merged,"/a","/c"),[{path:"/a",name:"A",folders:[{path:"/d",name:"D"}]},{path:"/c",name:"C"},rows[1]]);
-  assert.equal(splitFolder(rows,"/a","/a"),rows);
+import {sync,rowId,coverKey,spaceOf} from "./mods/vrema-yok/setlist.js";
+const space=(id,name,folder,extra={})=>({id,name,named:true,folder,machine:null,...extra});
+test("old rows adopt the space of their name, and every other space gets a row",()=>{
+  const rows=[{path:"/r",name:"Research"},{path:"/b",name:"brain"},{path:"/old",name:"Dandy",extra:1}],before=JSON.stringify(rows);
+  const spaces=[space("s1","Research","/r"),space("s2","Research","/r"),space("s3","Dandy","/d"),space("s4","box","/x",{machine:"vps"})];
+  const next=sync(rows,spaces);
+  assert.deepEqual(next,[{path:"/r",name:"Research",space:"s1"},{path:"/b",name:"brain"},{path:"/d",name:"Dandy",extra:1,space:"s3",cover:"/old"},
+    {path:"/r",name:"Research",space:"s2"},{path:"/x",name:"box",space:"s4",machine:"vps"}]);
+  assert.equal(sync(next,spaces),next);
+  assert.equal(new Set(next.map(rowId)).size,next.length);
+  assert.equal(coverKey(next[2]),"/old");assert.equal(coverKey(next[0]),"/r");
   assert.equal(JSON.stringify(rows),before);
 });
-test("blank areas share a folder but keep their own identity",()=>{
-  const rows=[{path:"/a",name:"New area"}],x=blankArea(rows,"/a",1e12);
-  assert.equal(x.name,"New area 2");assert.notEqual(rowId(x),"/a");
-  const all=[...rows,x];
-  assert.deepEqual(rename(all,rowId(x),"Health","").map(p=>p.name),["New area","Health"]);
-  assert.deepEqual(reorder(all,rowId(x),"/a").map(rowId),[x.id,"/a"]);
-  assert.deepEqual(foldersOf(addFolder(all,x.id,{path:"/a"})[0]),["/a","/a"]);
-  assert.equal(sleeveFile(x.id).startsWith("data/vrema-yok/area-"),true);
+test("closed spaces keep their row, and reopening reuses it",()=>{
+  const open=sync([],[space("s1","A","/a"),space("s2","B","/b")]);
+  assert.equal(sync(open,[]),open);
+  assert.equal(spaceOf(open[0],[]),undefined);
+  assert.equal(sync(open,[space("s2","B","/b")]),open);
+  assert.deepEqual(sync(open,[space("s2","B","/b"),space("s9","A","/a")]).map(rowId),["s9","s2"]);
+  assert.deepEqual(sync(open,[space("s1","Renamed","/a")]).map(p=>p.name),["Renamed","B"]);
+  assert.deepEqual(sync(open,[space("s8","A","/z",{machine:"vps"})]).map(rowId),["s1","s2","s8"]);
+  const unnamed=folder=>sync([{path:"/p/a",name:"a"}],[space("s7","a",folder,{named:false})]).length;
+  assert.deepEqual([unnamed("/p/a"),unnamed("/q/a")],[1,2]);
+});
+test("rows of the same folder move and rename separately",()=>{
+  const rows=sync([],[space("s1","R","/r"),space("s2","R","/r")]);
+  assert.deepEqual(reorder(rows,"s2","s1").map(rowId),["s2","s1"]);
+  assert.deepEqual(rename(rows,"s2","Two","r").map(p=>p.name),["R","Two"]);
 });
