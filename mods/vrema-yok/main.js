@@ -1,4 +1,4 @@
-import {reorder,rename,groupSessions,newSession,grokCommand,urgent,badge,nextSession,isShared} from "./route.js";
+import {reorder,rename,groupSessions,newSession,grokCommand,urgent,badge,nextSession,stops,isShared} from "./route.js";
 import {asset,colors,tape,panorama,animate} from "./stage.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle, InputState, Input } from "gpui-base";
@@ -418,10 +418,10 @@ export default class VremaYok extends View {
         const active=real(p)===this.data?.path,edit=this.manage&&!rail;
         if(edit&&this.renaming?.path===p.path)return this.nameRow(t,p,i);
         const here=locations.filter(e=>!e.machine&&e.path===real(p));
-        const status=urgent(here.map(e=>e.agent)),menu=here.find(e=>e.active)||here[0];
+        const status=urgent(here.map(e=>e.agent)),menu=here.find(e=>e.active)||here[0],count=stops(here).length;
         return row().gap(2).h(32).flex_none()
           .child(row().id("pin-"+p.path).relative().flex_1().h(32).gap(8).px(6).rounded(4).cursor_pointer()
-            .bg(active?t.tint:t.chrome).hover(st=>st.bg(t.hover)).tooltip(p.path+(status?" · "+meaning[status]:"")+(here.length>1?" · "+here.length+" sessions, click to cycle":"")+" · Drag to reorder")
+            .bg(active?t.tint:t.chrome).hover(st=>st.bg(t.hover)).tooltip(p.path+(status?" · "+meaning[status]:"")+(count>1?" · "+count+" sessions, click to cycle":"")+" · Drag to reorder")
             .when(!!menu,c=>c.on_mouse_down("right",()=>spaceMenu(menu.space)))
             .on_mouse_down("left",(_,cx)=>{this.drag=p.path;this.over=p.path;cx.notify();})
             .on_mouse_move((e,cx)=>{
@@ -443,6 +443,7 @@ export default class VremaYok extends View {
             .when(!rail,c=>c.child(image(this.sleeves.get(p.path)||asset("spare")).size(24).rounded(3).flex_none())
               .child(text(p.name,active?t.foreground:t.muted,13).flex_1().font_medium()))
             .when(!rail&&isShared(here),c=>c.child(mono("SHARED",t.blocked).flex_none().tooltip("Multiple agents have work in progress here")))
+            .when(!rail&&count>1,c=>c.child(mono("×"+count,t.muted).flex_none()))
             .when(!!status,c=>c.child(statusIcon(status)))
             .when(!rail,c=>c
               .when(active,e=>e.child(svg(asset("play")).size(10).text_color(t.accent)))))

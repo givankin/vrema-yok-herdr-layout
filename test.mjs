@@ -58,7 +58,7 @@ test("all three animated scenes and project artwork are bundled",async()=>{
  for(const svg of assets)assert((await readFile(new URL("./mods/vrema-yok/"+svg+".svg",import.meta.url),"utf8")).startsWith("<svg"));
 });
 
-import {groupSessions,newSession,grokCommand,reorder,rename,urgent,attention,badge,following,nextSession,isShared} from "./mods/vrema-yok/route.js";
+import {groupSessions,newSession,grokCommand,reorder,rename,urgent,attention,badge,following,nextSession,stops,isShared} from "./mods/vrema-yok/route.js";
 test("drag up, down, or outside without mutating saved rows",()=>{
  const rows=["a","b","c"].map(path=>({path}));
  assert.deepEqual(reorder(rows,"c","a"),[rows[2],rows[0],rows[1]]);
@@ -115,6 +115,7 @@ test("project clicks start at the most urgent agent, then cycle",()=>{
  assert.deepEqual([0,1,3,2,4].map(from),[3,3,2,4,3]);
  assert.equal(nextSession([e(1,null,true),e(2,null)]).pane,2);
  assert.equal(nextSession([]),undefined);
+ assert.deepEqual([stops([e(1,"idle"),e(2,null)]),stops([e(1,null),e(2,null)]),stops([])].map(r=>r.length),[1,2,0]);
  assert.equal(following([1],x=>x===1),1);
 });
 test("a checkout is shared when working and blocked agents overlap",()=>{

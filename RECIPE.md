@@ -43,7 +43,7 @@ Every status has its own shape, so color is never the only cue:
 | working | cassette reel, turning | `#cfda82` |
 | idle, ready for a prompt | crescent moon | `#aca9a1` |
 
-- A setlist row shows the most urgent status in that project: blocked, done, working, idle. No icon means no agent.
+- A setlist row shows the most urgent status in that project: blocked, done, working, idle. No icon means no agent. When clicks have more than one session to cycle through, `×2` sits before the icon.
 - **Click a project** to focus its most urgent agent, the longest-waiting first. Click again for the next. With only shells it cycles through those. With nothing open it creates a space there.
 - **Click the header headline** to jump to the agent that has been in that status longest, then the next. It counts the most urgent status present. All idle reads `ONLINE`, no agents reads `STANDBY`.
 - **Drag a setlist row** onto another to move it. An accent line shows where it lands. Edit mode adds rename, move-up and remove buttons. Rename edits the name in its row: Enter or the check saves, Esc cancels, blank restores the folder name. The folder itself is untouched. Removing a shortcut touches no files or sessions.

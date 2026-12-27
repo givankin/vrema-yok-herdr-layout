@@ -32,11 +32,12 @@ export const badge=agents=>String(agents.filter(a=>a.status==="blocked").length|
 // From outside, take the first row. From one of the rows, step to the next and wrap.
 export const following=(rows,current)=>rows[(rows.findIndex(current)+1)%rows.length];
 
-// Agents before shells. Entries carry {agent, active}.
-export function nextSession(entries){
+// What clicks on a project cycle through: its agents, or its shells when it has none. Entries carry {agent, active}.
+export function stops(entries){
   const withAgent=entries.filter(e=>e.agent).sort((a,b)=>byUrgency(a.agent,b.agent));
-  return following(withAgent.length?withAgent:entries,e=>e.active);
+  return withAgent.length?withAgent:entries;
 }
+export const nextSession=entries=>following(stops(entries),e=>e.active);
 
 // Blocked agents may hold unfinished edits too.
 export const isShared=entries=>entries.filter(e=>["working","blocked"].includes(e.agent?.status)).length>1;
