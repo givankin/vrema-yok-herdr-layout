@@ -1,15 +1,16 @@
+import { rowId } from "./areas.js";
 export function reorder(rows,from,to){
-  const a=rows.findIndex(p=>p.path===from), b=rows.findIndex(p=>p.path===to);
+  const a=rows.findIndex(p=>rowId(p)===from), b=rows.findIndex(p=>rowId(p)===to);
   if(a<0||b<0||a===b)return rows;
   const result=rows.slice();
   result.splice(b,0,result.splice(a,1)[0]);
   return result;
 }
 
-// A blank name goes back to the folder name.
-export function rename(rows,path,name,fallback){
+// A blank name goes back to the fallback, usually the folder name.
+export function rename(rows,id,name,fallback){
   const clean=name.replace(/\s+/g," ").trim().slice(0,80)||fallback;
-  return rows.some(p=>p.path===path&&p.name!==clean)?rows.map(p=>p.path===path?{...p,name:clean}:p):rows;
+  return rows.some(p=>rowId(p)===id&&p.name!==clean)?rows.map(p=>rowId(p)===id?{...p,name:clean}:p):rows;
 }
 
 // Same urgency order as Herdr. Within a status, whoever has waited longest comes first.
@@ -39,18 +40,11 @@ export function stops(entries){
 }
 export const nextSession=entries=>following(stops(entries),e=>e.active);
 
-// Blocked agents may hold unfinished edits too.
-export const isShared=entries=>entries.filter(e=>["working","blocked"].includes(e.agent?.status)).length>1;
-
-export function groupSessions(entries){
-  const groups=new Map();
-  for(const e of entries){
-    const id=JSON.stringify([e.machine||"",e.path||e.space]);
-    if(!groups.has(id))groups.set(id,{path:e.path,machine:e.machine,rows:[]});
-    groups.get(id).rows.push(e);
-  }
-  return [...groups.values()];
-}
+// Two busy agents in one checkout can trip over each other. An area may span several, so compare by checkout.
+export const isShared=entries=>{
+  const busy=entries.filter(e=>["working","blocked"].includes(e.agent?.status)).map(e=>e.path);
+  return new Set(busy).size<busy.length;
+};
 
 const named=p=>p.run?.[0]?.split("/").pop();
 
@@ -65,7 +59,7 @@ export async function grokCommand(exec,homeDir){
 
 export async function newSession(target,path,session,knownAgents,run,available){
   const first=session(),space=first.active;
-  if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local project");
+  if(!space||space.machine||!path||!first.cwd)throw new Error("Select a local area");
   const args={space:space.id,folder:path,focus:true};
   if(target!=="shell"){
     if(!["claude","codex","agy","grok"].includes(target))throw new Error("Unknown agent");
