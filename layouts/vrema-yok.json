@@ -231,6 +231,22 @@
               ]
             }
           ]
+        },
+        {
+          "id": "next",
+          "type": "block",
+          "hidden": true,
+          "size": {
+            "px": 300
+          },
+          "min": 240,
+          "max": 460,
+          "content": {
+            "mod": "vrema-yok",
+            "props": {
+              "part": "next"
+            }
+          }
         }
       ]
     }

@@ -20,7 +20,7 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 
 - Herdr's own 46px top strip with search and the sidebar button.
 - The cassette, 316 by 152 at full width. The space name is on its label and two reels turn. On macOS, while Spotify has a track, the label shows its title at 14px bold over the artist at 11px, with a play icon when paused.
-- `S E T L I S T` in 11px Menlo, with help, edit and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
+- `S E T L I S T` in 11px Menlo, with help, edit, next-panel and add-folder buttons. Rows are 32px: a two-digit number, a 24px square cover, the name at 13px, a 14px status icon, and a play triangle on the active project, which also gets the tint background.
 - `NEW SESSION` and the destination space, plus the folder when the focused chat is somewhere else, then one row of five equal outlined icon buttons: Claude, Codex, agy, Grok, Shell. No labels: the tooltip names each one. Claude, Codex and agy carry two 2px usage meters (Grok only the weekly one) along the bottom inside edge, 5-hour over weekly, in the muted color, turning to the blocked color from 80%. No numbers on the button: percentages and reset times are in its tooltip.
 - A Git line: branch, `2 changed` or `Clean`, and a worktree button.
 - Herdr's own 34px foot.
@@ -28,6 +28,8 @@ Near-black `#0c0c0c` chrome with warm off-white `#ece8df` text. One accent runs 
 Below 290px the sidebar becomes a rail with numbers and icons only.
 
 **Work area**: Herdr's tabs at 46px, then panes with a 32px header, 1px border, 4px radius and 6px gaps. A Files and Changes panel, 368px, starts hidden.
+
+**Next panel**, 300px on the far right, starts hidden. One card per project: cover, name, age of the note, agent status, where the project is in muted 12px, then an accent arrow and the next step in 13px. Projects waiting for you come first with a border in their status color, then the newest notes. Projects without a note are small rows at the bottom.
 
 ## How it behaves
 
@@ -50,6 +52,7 @@ Every status has its own shape, so color is never the only cue:
 - **Folder-plus** opens a space in a folder. Every new space gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web, brain), anything else is abstract. The same folder always gets the same cover.
 - **Click the cassette** while it shows a Spotify track to play or pause. The reels stop while paused. Edit mode has a button to always show the space name.
 - **Right-click a setlist row** for Herdr's space menu. `SHARED` appears on it when two or more agents in that checkout are working or blocked.
+- **The panel button beside Setlist** shows or hides the next panel. Click a card to go to that project. The notes come from `data/vrema-yok/next.md` in Herdr's folder, which the layout only reads. One line per folder: `- /full/path | 2030-01-31T10:00:00Z | where it is | next step`. People or agents write it, and a link to a file elsewhere works.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
 - **Click the Git line** for the latest commit and up to eight changed files.
 - A status legend shows until `Got it` is pressed. The ? beside Setlist brings it back.
@@ -68,11 +71,12 @@ root column
    │  ├─ top      46px    sheet-side { part: "top" }
    │  ├─ deck             vrema-yok
    │  └─ foot     34px    sheet-side { part: "foot" }
-   └─ work column
-      ├─ tabs     46px    sheet-tabs
-      └─ work-body row
-         ├─ main          active tab, sheet-pane headers
-         └─ panel 368px, hidden: files / changes
+   ├─ work column
+   │  ├─ tabs     46px    sheet-tabs
+   │  └─ work-body row
+   │     ├─ main          active tab, sheet-pane headers
+   │     └─ panel 368px, hidden: files / changes
+   └─ next     300px, hidden: vrema-yok { part: "next" }
 ```
 
 **Mod** `mods/vrema-yok/`:
@@ -83,6 +87,7 @@ root column
 - `route.js`: ordering, urgency, starting sessions. Pure.
 - `model.js`: which checkout a folder belongs to, Git status, refresh timing. Pure.
 - `cover.js`: generated covers. Pure.
+- `next.js`: reads the notes, matches them to projects and orders the cards. Pure.
 - `spotify.js`: the AppleScript for the current track and play/pause, and its parser. Pure.
 - `usage.js`: the command and parser for each agent's limits, and when a reading expires. Pure.
 

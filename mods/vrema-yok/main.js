@@ -7,6 +7,7 @@ import { sleeve, sleeveFile } from "./cover.js";
 import { sync, rowId, coverKey, spaceOf } from "./setlist.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
+import { nextFile, parseNext, noteFor, arrange, age } from "./next.js";
 import { shell, readArgs, toggleArgs, parseTrack, trackDue } from "./spotify.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
@@ -53,6 +54,7 @@ export default class VremaYok extends View {
   init(_props,cx) {
     this.stage=props()?.part==="stage";
     if(this.stage) return;
+    this.nextPanel=props()?.part==="next";
 
     this.scroll=ScrollHandle.new();
     this.roots=new Map();
@@ -62,6 +64,13 @@ export default class VremaYok extends View {
     this.width=340;
     this.usage=new Map();this.usageLast=0;
     this.track=null;this.trackLast=0;this.trackSeq=0;
+    if(this.nextPanel) {
+      this.notes=[];this.notesText=null;
+      if(checking()) return;
+      this.readNotes(cx);
+      cx.timer.every(3000,cx=>{if(window()?.visible) this.readNotes(cx);});
+      return;
+    }
     if(checking()) return;
     cx.timer.every(1000,cx=>{
       this.dock(badge(agents())); // Not on render: a window in the background rarely renders.
@@ -87,7 +96,7 @@ export default class VremaYok extends View {
 
   // Leaving the layout takes the badge along.
   async close() {
-    if(!this.stage) this.dock(null);
+    if(!this.stage&&!this.nextPanel) this.dock(null);
   }
 
   toast(cx,value) {
@@ -116,6 +125,26 @@ export default class VremaYok extends View {
         } catch {} // The spare cover stays.
       });
     }
+  }
+
+  // The file is small and local. A missing one means no notes yet.
+  readNotes(cx) {
+    if(this.notesBusy) return;
+    this.notesBusy=true;
+    cx.spawn(async cx=>{
+      let text=null;
+      try {
+        text=await readTextFile(appHome()+"/"+nextFile);
+        await Promise.all(list().filter(p=>p.path&&!p.machine&&!reals.has(p.path)).map(async p=>{
+          try {reals.set(p.path,await physical(exec,p.path));} catch {reals.set(p.path,p.path);}
+        }));
+      } catch {}
+      this.notesBusy=false;
+      const minute=Math.floor(Date.now()/60000); // Ages move on even when the notes do not.
+      if(text===this.notesText&&minute===this.notesMinute) return;
+      this.notesText=text;this.notesMinute=minute;this.notes=parseNext(text);
+      cx.notify();
+    });
   }
 
   // Asks each CLI for its own report. A failed read keeps the last one until it goes stale.
@@ -394,6 +423,7 @@ export default class VremaYok extends View {
         .when(!rail,el=>el.child(hit(row().size(25).flex_none().justify_center().rounded(5).text_color(t.muted)
           .child(svg(asset("help")).size(14)),"legend-toggle","What the status icons mean",()=>setShared(legendKey,shared(legendKey)!==true)))
           .child(glyph(this.manage?"check":"square-pen","manage","Edit setlist",(_,cx)=>{this.saveName(cx);this.manage=!this.manage;cx.notify();}))
+          .child(glyph("panel-right","next-toggle","Where we are and what's next",()=>run("layout.toggle",{id:"next"})))
           .child(glyph("folder-plus","pin","Open a new space in a folder",(_,cx)=>this.pin(cx)))))
       .children(projects.map((p,i)=>{
         const id=rowId(p),space=spaceOf(p,open),active=!!space?.active,edit=this.manage&&!rail;
@@ -436,8 +466,49 @@ export default class VremaYok extends View {
         "first","Choose a local folder",(_,cx)=>this.pin(cx))));
   }
 
+  nextCard(t,r,cx){
+    const {p,note,status,active}=r,wrap=(s,c,size)=>div().min_w(0).whitespace_normal().text_size(size).text_color(c).child(s);
+    const waiting=status==="blocked"||status==="done";
+    return col().id("next-"+rowId(p)).flex_none().gap(6).px(10).py(9).rounded(5).cursor_pointer()
+      .bg(active?t.tint:t.surface).border_1().border_color(waiting?t[status]:t.input)
+      .hover(st=>st.border_color(t.accent)).on_click((_,cx)=>this.launch(p,cx))
+      .child(row().gap(8)
+        .child(image(this.sleeves.get(coverKey(p))||asset("spare")).size(20).rounded(3).flex_none())
+        .child(text(p.name,t.foreground,13).flex_1().font_medium())
+        .when(!!note,c=>c.child(mono(age(note.at,Date.now()),t.muted).flex_none()))
+        .when(!!status,c=>c.child(row().id("next-status-"+rowId(p)).tooltip(meaning[status]).child(statusIcon(status)))))
+      .when(!!note,c=>c
+        .child(wrap(note.where,t.muted,12))
+        .child(row().items_start().gap(7).child(mono("→",t.accent,13).flex_none()).child(wrap(note.next,t.foreground,13).flex_1())));
+  }
+
+  upNext(t,cx){
+    const s=session(),projects=list(),all=projects.map(p=>real(p));
+    const rows=projects.map(p=>{
+      const space=spaceOf(p,s.all);
+      return {p,active:!!space?.active,status:space?urgent(s.entries.filter(e=>e.space===space.id).map(e=>e.agent)):null,
+        note:p.machine?null:noteFor(this.notes,[p.path,real(p)],all)};
+    });
+    const {shown,quiet}=arrange(rows);
+    return col().id("next-panel").size_full().bg(t.chrome).text_color(t.muted)
+      .child(row().h(46).flex_none().px(12).child(mono("N E X T",t.accent).flex_1())
+        .child(glyph("x","next-close","Hide",()=>run("layout.hide",{id:"next"}))))
+      .child(col().id("next-list").flex_1().min_h(0).px(12).pb(12).gap(8).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
+        .children(shown.map(r=>this.nextCard(t,r,cx)))
+        .when(!this.notes.length,c=>c.child(div().whitespace_normal().text_size(12).text_color(t.muted)
+          .child("No notes yet. They come from "+nextFile+" in Herdr's folder.")))
+        .when(!!quiet.length,c=>c.child(mono("NO NOTE",t.dim).pt(6).flex_none())
+          .children(quiet.map(({p,status})=>row().id("quiet-"+rowId(p)).h(26).gap(8).px(6).flex_none().rounded(4).cursor_pointer()
+            .hover(st=>st.bg(t.hover)).on_click((_,cx)=>this.launch(p,cx))
+            .child(image(this.sleeves.get(coverKey(p))||asset("spare")).size(18).rounded(3).flex_none())
+            .child(text(p.name,t.muted,12).flex_1())
+            .when(!!status,c=>c.child(statusIcon(status,12)))))))
+      .when(!!this.message,c=>c.child(text(this.message,t.accent,12).px(12).py(4)));
+  }
+
   render(cx){
     if(this.stage)return panorama(this);
+    if(this.nextPanel){this.covers(cx);return this.upNext(theme(),cx);}
     this.refresh(cx);
     this.covers(cx);
     const t=theme(),s=session(),data=this.data,rail=this.width<290,locations=this.locations(s);

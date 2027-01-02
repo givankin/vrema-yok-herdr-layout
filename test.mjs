@@ -7,6 +7,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
+import {parseNext,noteFor,arrange,age} from "./mods/vrema-yok/next.js";
 import {parseTrack,trackDue,readArgs,toggleArgs} from "./mods/vrema-yok/spotify.js";
 
 async function exec(cmd,args,options){
@@ -251,4 +252,21 @@ test("rows of the same folder move and rename separately",()=>{
   const rows=sync([],[space("s1","R","/r"),space("s2","R","/r")]);
   assert.deepEqual(reorder(rows,"s2","s1").map(rowId),["s2","s1"]);
   assert.deepEqual(rename(rows,"s2","Two","r").map(p=>p.name),["R","Two"]);
+});
+
+test("next notes: only well-formed lines, newest per project, nested projects keep their own",()=>{
+  const at="2030-01-02T10:00:00.000Z",old="2030-01-01T10:00:00.000Z";
+  const notes=parseNext(["# Title","- /a | "+old+" | made it | test it","- /a/sub | "+at+" | deeper | go on","- /ab | "+at+" | other | wait",
+    "- /a | nope | x | y","- /a | "+at+" | only three","- relative | "+at+" | x | y"].join("\n"));
+  assert.equal(notes.length,3);assert.deepEqual(parseNext(null),[]);
+  assert.equal(noteFor(notes,["/a"],["/a"]).where,"deeper");
+  assert.equal(noteFor(notes,["/a"],["/a","/a/sub"]).where,"made it");
+  assert.equal(noteFor(notes,["/link","/ab"],["/a","/ab"]).where,"other");
+  assert.equal(noteFor(notes,["/none"],["/none"]),null);
+});
+test("next panel: waiting agents first, then newest notes, the rest quiet",()=>{
+  const rows=[{id:1,status:"idle",note:null},{id:2,status:"idle",note:{at:1}},{id:3,status:null,note:{at:2}},{id:4,status:"done",note:null},{id:5,status:"blocked",note:{at:0}}];
+  const {shown,quiet}=arrange(rows);
+  assert.deepEqual(shown.map(r=>r.id),[5,4,3,2]);assert.deepEqual(quiet.map(r=>r.id),[1]);
+  assert.deepEqual([0,59,60,1439,1440*3].map(m=>age(0,m*60000)),["now","59m","1h","23h","3d"]);
 });

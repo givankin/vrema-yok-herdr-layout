@@ -14,3 +14,4 @@ Industrial, worn hardware and cyberpunk. Keep the dark cassette, distressed lett
 - Agent status uses shapes, explained once in a legend, not words.
 - No project is built in. The setlist starts empty.
 - Usage comes only from each CLI's own report. Never read credentials or call provider endpoints. Unknown is hidden, never an old or guessed number.
+- The next panel shows one next step per project, never a task list. The layout only reads the notes, so whatever writes them can change. What is missing from the file stays blank: projects can be kept private by leaving them out.
