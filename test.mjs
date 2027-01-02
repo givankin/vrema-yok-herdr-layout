@@ -7,7 +7,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
-import {parseNext,noteFor,parseLog,chatTitle,age} from "./mods/vrema-yok/next.js";
+import {parseNext,noteFor,notesFor,parseMaybe,dueLabel,parseLog,chatTitle,age} from "./mods/vrema-yok/next.js";
 import {parseTrack,trackDue,readArgs,toggleArgs} from "./mods/vrema-yok/spotify.js";
 
 async function exec(cmd,args,options){
@@ -263,6 +263,16 @@ test("next notes: only well-formed lines, newest per project, nested projects ke
   assert.equal(noteFor(notes,["/a"],["/a","/a/sub"]).where,"made it");
   assert.equal(noteFor(notes,["/link","/ab"],["/a","/ab"]).where,"other");
   assert.equal(noteFor(notes,["/none"],["/none"]),null);
+});
+test("next panel: optional date and loose ideas",()=>{
+  const at="2030-01-02T10:00:00.000Z";
+  assert.deepEqual(parseNext(`- /a | ${at} | x | y | 2030-01-31\n- /b | ${at} | x | y | soon\n- /c | ${at} | x | y`).map(n=>n.due),["2030-01-31",null,null]);
+  const now=new Date(2030,0,30,23,30).getTime(),label=d=>dueLabel(d,now).label;
+  assert.deepEqual(["2030-01-30","2030-01-31","2030-02-03","2030-01-29"].map(label),["Today","Tomorrow","Sun 3 Feb","Was Tue 29 Jan"]);
+  assert(dueLabel("2030-01-29",now).late&&!dueLabel("2030-01-30",now).late);
+  const {title,ideas}=parseMaybe("# Не сделать ли\n- /a | one\n- /b | two\n- /a/sub | three\n- /a | bad | line");
+  assert.equal(title,"Не сделать ли");assert.deepEqual(notesFor(ideas,["/a"],["/a","/b"]).map(x=>x.idea),["one","three"]);
+  assert.deepEqual(parseMaybe(null),{title:"Maybe",ideas:[]});
 });
 test("next panel: latest commits and ages",()=>{
   assert.deepEqual(parseLog("20\x1fSecond: a|b\n10\x1fFirst\n\nnoise"),[{at:20000,subject:"Second: a|b"},{at:10000,subject:"First"}]);

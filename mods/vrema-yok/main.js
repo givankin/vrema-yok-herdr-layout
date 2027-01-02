@@ -7,7 +7,7 @@ import { sleeve, sleeveFile } from "./cover.js";
 import { sync, rowId, coverKey, spaceOf } from "./setlist.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
-import { nextFile, parseNext, noteFor, logArgs, parseLog, chatTitle, age } from "./next.js";
+import { nextFile, maybeFile, parseNext, parseMaybe, dueLabel, notesFor, noteFor, logArgs, parseLog, chatTitle, age } from "./next.js";
 import { shell, readArgs, toggleArgs, parseTrack, trackDue } from "./spotify.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
@@ -65,7 +65,7 @@ export default class VremaYok extends View {
     this.usage=new Map();this.usageLast=0;
     this.track=null;this.trackLast=0;this.trackSeq=0;
     if(this.nextPanel) {
-      this.notes=[];this.seen=null;this.log=[];
+      this.notes=[];this.maybe=parseMaybe(null);this.seen=null;this.log=[];
       if(checking()) return;
       this.readNotes(cx);
       cx.timer.every(3000,cx=>{if(window()?.visible) this.readNotes(cx);});
@@ -139,17 +139,18 @@ export default class VremaYok extends View {
     this.notesBusy=true;
     cx.spawn(async cx=>{
       const p=this.here(),local=p?.path&&!p.machine;
-      let text=null,log="";
+      let text=null,ideas=null,log="";
       try {text=await readTextFile(appHome()+"/"+nextFile);} catch {}
+      try {ideas=await readTextFile(appHome()+"/"+maybeFile);} catch {}
       await Promise.all(list().filter(p=>p.path&&!p.machine&&!reals.has(p.path)).map(async p=>{
         try {reals.set(p.path,await physical(exec,p.path));} catch {}
       }));
       if(local) try {log=(await exec("git",["-C",real(p),...logArgs],{timeout:5000})).stdout;} catch {} // Not a repository.
       this.notesBusy=false;
       const id=p?rowId(p):null;
-      const seen=JSON.stringify([id,text,log,Math.floor(Date.now()/60000)]); // Ages move on even when nothing else does.
+      const seen=JSON.stringify([id,text,ideas,log,Math.floor(Date.now()/60000)]); // Ages move on even when nothing else does.
       if(seen===this.seen) return;
-      this.seen=seen;this.notes=parseNext(text);this.log=parseLog(log);this.logId=id;
+      this.seen=seen;this.notes=parseNext(text);this.maybe=parseMaybe(ideas);this.log=parseLog(log);this.logId=id;
       cx.notify();
     });
   }
@@ -473,11 +474,13 @@ export default class VremaYok extends View {
         "first","Choose a local folder",(_,cx)=>this.pin(cx))));
   }
 
-  // Only the selected project: where it is, the next step, its chats and its latest commits.
+  // Only the selected project: where it is, the next step, loose ideas, its chats and its latest commits.
   upNext(t,cx){
     const s=session(),p=this.here(),now=Date.now();
     if(p&&this.logId!==rowId(p)&&this.asked!==rowId(p)){this.asked=rowId(p);this.readNotes(cx);}
-    const note=p&&!p.machine?noteFor(this.notes,[p.path,real(p)],list().map(real)):null;
+    const mine=(find,notes)=>find(notes,[p.path,real(p)],list().map(real));
+    const note=p&&!p.machine?mine(noteFor,this.notes):null,due=note?.due?dueLabel(note.due,now):null;
+    const ideas=p&&!p.machine?mine(notesFor,this.maybe.ideas):[];
     const chats=p?s.entries.filter(e=>e.space===p.space&&e.agent):[];
     const log=p&&this.logId===rowId(p)?this.log:[];
     const wrap=(s,c,size)=>div().min_w(0).whitespace_normal().text_size(size).text_color(c).child(s);
@@ -492,7 +495,9 @@ export default class VremaYok extends View {
         .when(!!note,c=>c
           .child(col().flex_none().gap(7).child(part("WHERE WE ARE",age(note.at,now))).child(wrap(note.where,t.foreground,13)))
           .child(col().flex_none().gap(7).px(11).py(10).rounded(5).bg(t.tint).border_1().border_color(t.accent)
-            .child(part("NEXT")).child(wrap(note.next,t.foreground,15))))
+            .child(part("NEXT").when(!!due,c=>c.child(mono(due.label,due.late?t.blocked:t.foreground,12).flex_none()))).child(wrap(note.next,t.foreground,15))))
+        .when(!!ideas.length,c=>c.child(col().flex_none().gap(9).child(part(this.maybe.title.toUpperCase()))
+          .children(ideas.map(x=>row().items_start().gap(8).child(mono("~",t.accent,12).flex_none()).child(wrap(x.idea,t.foreground,13).flex_1())))))
         .when(!!chats.length,c=>c.child(col().flex_none().gap(3).child(part("CHATS"))
           .children(chats.map(e=>hit(row().h(28).gap(8).px(6).rounded(4).when(e.active,c=>c.bg(t.tint)),"next-chat-"+e.pane,
             meaning[e.agent.status]||"Go to this chat",()=>run("agent.focus",{terminal:e.agent.address}))

@@ -29,7 +29,7 @@ Below 290px the sidebar becomes a rail with numbers and icons only.
 
 **Work area**: Herdr's tabs at 46px, then panes with a 32px header, 1px border, 4px radius and 6px gaps. A Files and Changes panel, 368px, starts hidden.
 
-**Next panel**, 300px on the far right, starts hidden. It follows the selected space and shows that project only: cover and name, `WHERE WE ARE` with the age of the note, the next step at 15px in an accent-bordered box, the space's agent chats with their status, and `LATELY`, the last six commits.
+**Next panel**, 300px on the far right, starts hidden. It follows the selected space and shows that project only: cover and name, `WHERE WE ARE` with the age of the note, the next step at 15px in an accent-bordered box with its date if it has one (`Today`, `Sun 3 Feb`, or `Was Tue 29 Jan` in the blocked color), loose ideas for the project, the space's agent chats with their status, and `LATELY`, the last four commits.
 
 ## How it behaves
 
@@ -52,7 +52,7 @@ Every status has its own shape, so color is never the only cue:
 - **Folder-plus** opens a space in a folder. Every new space gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web, brain), anything else is abstract. The same folder always gets the same cover.
 - **Click the cassette** while it shows a Spotify track to play or pause. The reels stop while paused. Edit mode has a button to always show the space name.
 - **Right-click a setlist row** for Herdr's space menu. `SHARED` appears on it when two or more agents in that checkout are working or blocked.
-- **The panel button beside Setlist** shows or hides the next panel. Click a chat to go to it. The notes come from `data/vrema-yok/next.md` in Herdr's folder, which the layout only reads. One line per folder: `- /full/path | 2030-01-31T10:00:00Z | where it is | next step`. People or agents write it, and a link to a file elsewhere works.
+- **The panel button beside Setlist** shows or hides the next panel. Click a chat to go to it. The notes come from `data/vrema-yok/next.md` in Herdr's folder, which the layout only reads. One line per folder: `- /full/path | 2030-01-31T10:00:00Z | where it is | next step | 2030-02-03`, where the date is optional. Loose ideas are in `maybe.md` beside it, `- /full/path | idea`, under a `# Title` that names the section. People or agents write it, and a link to a file elsewhere works.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
 - **Click the Git line** for the latest commit and up to eight changed files.
 - A status legend shows until `Got it` is pressed. The ? beside Setlist brings it back.
