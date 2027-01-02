@@ -21,14 +21,22 @@ export function noteFor(notes,roots,all) {
     .sort((a,b)=>b.at-a.at)[0]||null;
 }
 
-// Projects whose agent waits for an answer or finished unseen come first, then the newest notes. The rest is quiet.
-export function arrange(rows) {
-  const waits=r=>r.status==="blocked"?0:r.status==="done"?1:2;
-  const shown=rows.filter(r=>r.note||waits(r)<2).sort((a,b)=>waits(a)-waits(b)||(b.note?.at||0)-(a.note?.at||0));
-  return {shown,quiet:rows.filter(r=>!shown.includes(r))};
+// The latest commits, newest first: [{at, subject}].
+export const logArgs=["log","-6","--no-show-signature","--format=%ct%x1f%s"];
+export function parseLog(stdout) {
+  return String(stdout||"").split("\n").flatMap(line=>{
+    const [at,subject]=line.split("\x1f");
+    return subject&&Number(at)?[{at:at*1000,subject}]:[];
+  });
 }
 
 export function age(at,now) {
   const m=Math.max(0,Math.floor((now-at)/60000));
   return m<1?"now":m<60?m+"m":m<1440?Math.floor(m/60)+"h":Math.floor(m/1440)+"d";
+}
+
+// What an agent calls its chat, without the status sign it puts in front. A path or nothing readable gives "".
+export function chatTitle(title) {
+  const clean=String(title||"").replace(/^[^\p{L}\p{N}~/]+/u,"").trim();
+  return /^[~/]/.test(clean)?"":clean;
 }

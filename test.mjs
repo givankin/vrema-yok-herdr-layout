@@ -7,7 +7,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {parseStatus, physical, identify, inspect, watchRoots, relevant, refreshDue} from "./mods/vrema-yok/model.js";
 import {parseClaude,parseCodex,parseAgy,parseGrok,resetTime,usageDue,current,near,describe} from "./mods/vrema-yok/usage.js";
-import {parseNext,noteFor,arrange,age} from "./mods/vrema-yok/next.js";
+import {parseNext,noteFor,parseLog,chatTitle,age} from "./mods/vrema-yok/next.js";
 import {parseTrack,trackDue,readArgs,toggleArgs} from "./mods/vrema-yok/spotify.js";
 
 async function exec(cmd,args,options){
@@ -264,9 +264,9 @@ test("next notes: only well-formed lines, newest per project, nested projects ke
   assert.equal(noteFor(notes,["/link","/ab"],["/a","/ab"]).where,"other");
   assert.equal(noteFor(notes,["/none"],["/none"]),null);
 });
-test("next panel: waiting agents first, then newest notes, the rest quiet",()=>{
-  const rows=[{id:1,status:"idle",note:null},{id:2,status:"idle",note:{at:1}},{id:3,status:null,note:{at:2}},{id:4,status:"done",note:null},{id:5,status:"blocked",note:{at:0}}];
-  const {shown,quiet}=arrange(rows);
-  assert.deepEqual(shown.map(r=>r.id),[5,4,3,2]);assert.deepEqual(quiet.map(r=>r.id),[1]);
+test("next panel: latest commits and ages",()=>{
+  assert.deepEqual(parseLog("20\x1fSecond: a|b\n10\x1fFirst\n\nnoise"),[{at:20000,subject:"Second: a|b"},{at:10000,subject:"First"}]);
+  assert.deepEqual(parseLog(undefined),[]);
+  assert.deepEqual(["✳ Inbox sorting","Плёнка","~/code","",undefined].map(chatTitle),["Inbox sorting","Плёнка","","",""]);
   assert.deepEqual([0,59,60,1439,1440*3].map(m=>age(0,m*60000)),["now","59m","1h","23h","3d"]);
 });

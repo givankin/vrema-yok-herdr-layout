@@ -29,7 +29,7 @@ Below 290px the sidebar becomes a rail with numbers and icons only.
 
 **Work area**: Herdr's tabs at 46px, then panes with a 32px header, 1px border, 4px radius and 6px gaps. A Files and Changes panel, 368px, starts hidden.
 
-**Next panel**, 300px on the far right, starts hidden. One card per project: cover, name, age of the note, agent status, where the project is in muted 12px, then an accent arrow and the next step in 13px. Projects waiting for you come first with a border in their status color, then the newest notes. Projects without a note are small rows at the bottom.
+**Next panel**, 300px on the far right, starts hidden. It follows the selected space and shows that project only: cover and name, `WHERE WE ARE` with the age of the note, the next step at 15px in an accent-bordered box, the space's agent chats with their status, and `LATELY`, the last six commits.
 
 ## How it behaves
 
@@ -52,7 +52,7 @@ Every status has its own shape, so color is never the only cue:
 - **Folder-plus** opens a space in a folder. Every new space gets its own cover: words in the folder name pick a subject (camera, board, synth, game, cli, web, brain), anything else is abstract. The same folder always gets the same cover.
 - **Click the cassette** while it shows a Spotify track to play or pause. The reels stop while paused. Edit mode has a button to always show the space name.
 - **Right-click a setlist row** for Herdr's space menu. `SHARED` appears on it when two or more agents in that checkout are working or blocked.
-- **The panel button beside Setlist** shows or hides the next panel. Click a card to go to that project. The notes come from `data/vrema-yok/next.md` in Herdr's folder, which the layout only reads. One line per folder: `- /full/path | 2030-01-31T10:00:00Z | where it is | next step`. People or agents write it, and a link to a file elsewhere works.
+- **The panel button beside Setlist** shows or hides the next panel. Click a chat to go to it. The notes come from `data/vrema-yok/next.md` in Herdr's folder, which the layout only reads. One line per folder: `- /full/path | 2030-01-31T10:00:00Z | where it is | next step`. People or agents write it, and a link to a file elsewhere works.
 - **New session** opens a new tab in the named folder. It never types into a terminal or submits a prompt.
 - **Click the Git line** for the latest commit and up to eight changed files.
 - A status legend shows until `Got it` is pressed. The ? beside Setlist brings it back.
@@ -87,7 +87,7 @@ root column
 - `route.js`: ordering, urgency, starting sessions. Pure.
 - `model.js`: which checkout a folder belongs to, Git status, refresh timing. Pure.
 - `cover.js`: generated covers. Pure.
-- `next.js`: reads the notes, matches them to projects and orders the cards. Pure.
+- `next.js`: reads the notes, matches them to projects, parses the latest commits. Pure.
 - `spotify.js`: the AppleScript for the current track and play/pause, and its parser. Pure.
 - `usage.js`: the command and parser for each agent's limits, and when a reading expires. Pure.
 

@@ -7,7 +7,7 @@ import { sleeve, sleeveFile } from "./cover.js";
 import { sync, rowId, coverKey, spaceOf } from "./setlist.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
-import { nextFile, parseNext, noteFor, arrange, age } from "./next.js";
+import { nextFile, parseNext, noteFor, logArgs, parseLog, chatTitle, age } from "./next.js";
 import { shell, readArgs, toggleArgs, parseTrack, trackDue } from "./spotify.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
@@ -45,7 +45,7 @@ function session() {
     const s=tabs.get(p.tab);
     const tab=s.tabs.find(x=>x.id===p.tab);
     return {pane:p.pane,space:s.id,machine:s.machine,cwd:p.cwd||s.folder||"",tab:tab?.named?tab.name:null,
-      title:p.name||p.program?.name||"Shell",active:focus?.pane===p.pane,agent:live.find(a=>a.address===p.terminal)};
+      title:p.name||p.program?.name||"Shell",live:p.name?"":p.title,active:focus?.pane===p.pane,agent:live.find(a=>a.address===p.terminal)};
   });
   return {all,active,focus,live,entries,cwd:active?.machine ? "" : focus?.cwd||active?.folder||""};
 }
@@ -65,7 +65,7 @@ export default class VremaYok extends View {
     this.usage=new Map();this.usageLast=0;
     this.track=null;this.trackLast=0;this.trackSeq=0;
     if(this.nextPanel) {
-      this.notes=[];this.notesText=null;
+      this.notes=[];this.seen=null;this.log=[];
       if(checking()) return;
       this.readNotes(cx);
       cx.timer.every(3000,cx=>{if(window()?.visible) this.readNotes(cx);});
@@ -127,22 +127,29 @@ export default class VremaYok extends View {
     }
   }
 
-  // The file is small and local. A missing one means no notes yet.
+  // The project of the selected space, or undefined.
+  here() {
+    const active=spaces().find(s=>s.active);
+    return active&&list().find(p=>p.space===active.id);
+  }
+
+  // The file is small and local. A missing one means no notes yet. Commits belong to the selected project.
   readNotes(cx) {
-    if(this.notesBusy) return;
+    if(this.notesBusy||checking()) return;
     this.notesBusy=true;
     cx.spawn(async cx=>{
-      let text=null;
-      try {
-        text=await readTextFile(appHome()+"/"+nextFile);
-        await Promise.all(list().filter(p=>p.path&&!p.machine&&!reals.has(p.path)).map(async p=>{
-          try {reals.set(p.path,await physical(exec,p.path));} catch {reals.set(p.path,p.path);}
-        }));
-      } catch {}
+      const p=this.here(),local=p?.path&&!p.machine;
+      let text=null,log="";
+      try {text=await readTextFile(appHome()+"/"+nextFile);} catch {}
+      await Promise.all(list().filter(p=>p.path&&!p.machine&&!reals.has(p.path)).map(async p=>{
+        try {reals.set(p.path,await physical(exec,p.path));} catch {}
+      }));
+      if(local) try {log=(await exec("git",["-C",real(p),...logArgs],{timeout:5000})).stdout;} catch {} // Not a repository.
       this.notesBusy=false;
-      const minute=Math.floor(Date.now()/60000); // Ages move on even when the notes do not.
-      if(text===this.notesText&&minute===this.notesMinute) return;
-      this.notesText=text;this.notesMinute=minute;this.notes=parseNext(text);
+      const id=p?rowId(p):null;
+      const seen=JSON.stringify([id,text,log,Math.floor(Date.now()/60000)]); // Ages move on even when nothing else does.
+      if(seen===this.seen) return;
+      this.seen=seen;this.notes=parseNext(text);this.log=parseLog(log);this.logId=id;
       cx.notify();
     });
   }
@@ -466,44 +473,33 @@ export default class VremaYok extends View {
         "first","Choose a local folder",(_,cx)=>this.pin(cx))));
   }
 
-  nextCard(t,r,cx){
-    const {p,note,status,active}=r,wrap=(s,c,size)=>div().min_w(0).whitespace_normal().text_size(size).text_color(c).child(s);
-    const waiting=status==="blocked"||status==="done";
-    return col().id("next-"+rowId(p)).flex_none().gap(6).px(10).py(9).rounded(5).cursor_pointer()
-      .bg(active?t.tint:t.surface).border_1().border_color(waiting?t[status]:t.input)
-      .hover(st=>st.border_color(t.accent)).on_click((_,cx)=>this.launch(p,cx))
-      .child(row().gap(8)
-        .child(image(this.sleeves.get(coverKey(p))||asset("spare")).size(20).rounded(3).flex_none())
-        .child(text(p.name,t.foreground,13).flex_1().font_medium())
-        .when(!!note,c=>c.child(mono(age(note.at,Date.now()),t.muted).flex_none()))
-        .when(!!status,c=>c.child(row().id("next-status-"+rowId(p)).tooltip(meaning[status]).child(statusIcon(status)))))
-      .when(!!note,c=>c
-        .child(wrap(note.where,t.muted,12))
-        .child(row().items_start().gap(7).child(mono("→",t.accent,13).flex_none()).child(wrap(note.next,t.foreground,13).flex_1())));
-  }
-
+  // Only the selected project: where it is, the next step, its chats and its latest commits.
   upNext(t,cx){
-    const s=session(),projects=list(),all=projects.map(p=>real(p));
-    const rows=projects.map(p=>{
-      const space=spaceOf(p,s.all);
-      return {p,active:!!space?.active,status:space?urgent(s.entries.filter(e=>e.space===space.id).map(e=>e.agent)):null,
-        note:p.machine?null:noteFor(this.notes,[p.path,real(p)],all)};
-    });
-    const {shown,quiet}=arrange(rows);
+    const s=session(),p=this.here(),now=Date.now();
+    if(p&&this.logId!==rowId(p)&&this.asked!==rowId(p)){this.asked=rowId(p);this.readNotes(cx);}
+    const note=p&&!p.machine?noteFor(this.notes,[p.path,real(p)],list().map(real)):null;
+    const chats=p?s.entries.filter(e=>e.space===p.space&&e.agent):[];
+    const log=p&&this.logId===rowId(p)?this.log:[];
+    const wrap=(s,c,size)=>div().min_w(0).whitespace_normal().text_size(size).text_color(c).child(s);
+    const part=(title,aside)=>row().flex_none().child(mono(title,t.accent).flex_1()).when(!!aside,c=>c.child(mono(aside,t.muted).flex_none()));
     return col().id("next-panel").size_full().bg(t.chrome).text_color(t.muted)
-      .child(row().h(46).flex_none().px(12).child(mono("N E X T",t.accent).flex_1())
+      .child(row().h(46).flex_none().px(12).gap(8)
+        .when(!!p,c=>c.child(image(this.sleeves.get(coverKey(p))||asset("spare")).size(22).rounded(3).flex_none()))
+        .child(text(p?.name||"No project",t.foreground,14).flex_1().font_medium())
         .child(glyph("x","next-close","Hide",()=>run("layout.hide",{id:"next"}))))
-      .child(col().id("next-list").flex_1().min_h(0).px(12).pb(12).gap(8).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
-        .children(shown.map(r=>this.nextCard(t,r,cx)))
-        .when(!this.notes.length,c=>c.child(div().whitespace_normal().text_size(12).text_color(t.muted)
-          .child("No notes yet. They come from "+nextFile+" in Herdr's folder.")))
-        .when(!!quiet.length,c=>c.child(mono("NO NOTE",t.dim).pt(6).flex_none())
-          .children(quiet.map(({p,status})=>row().id("quiet-"+rowId(p)).h(26).gap(8).px(6).flex_none().rounded(4).cursor_pointer()
-            .hover(st=>st.bg(t.hover)).on_click((_,cx)=>this.launch(p,cx))
-            .child(image(this.sleeves.get(coverKey(p))||asset("spare")).size(18).rounded(3).flex_none())
-            .child(text(p.name,t.muted,12).flex_1())
-            .when(!!status,c=>c.child(statusIcon(status,12)))))))
-      .when(!!this.message,c=>c.child(text(this.message,t.accent,12).px(12).py(4)));
+      .when(!!p,c=>c.child(col().id("next-body").flex_1().min_h(0).px(12).pb(12).gap(18).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
+        .when(!note,c=>c.child(wrap("No note for this project yet.",t.muted,13)))
+        .when(!!note,c=>c
+          .child(col().flex_none().gap(7).child(part("WHERE WE ARE",age(note.at,now))).child(wrap(note.where,t.foreground,13)))
+          .child(col().flex_none().gap(7).px(11).py(10).rounded(5).bg(t.tint).border_1().border_color(t.accent)
+            .child(part("NEXT")).child(wrap(note.next,t.foreground,15))))
+        .when(!!chats.length,c=>c.child(col().flex_none().gap(3).child(part("CHATS"))
+          .children(chats.map(e=>hit(row().h(28).gap(8).px(6).rounded(4).when(e.active,c=>c.bg(t.tint)),"next-chat-"+e.pane,
+            meaning[e.agent.status]||"Go to this chat",()=>run("agent.focus",{terminal:e.agent.address}))
+            .child(text(e.tab||chatTitle(e.live)||e.title,t.foreground,12).flex_1())
+            .when(!!meaning[e.agent.status],c=>c.child(statusIcon(e.agent.status,13)))))))
+        .when(!!log.length,c=>c.child(col().flex_none().gap(7).child(part("LATELY"))
+          .children(log.map(x=>row().items_start().gap(8).child(mono(age(x.at,now),t.dim).w(30).flex_none()).child(wrap(x.subject,t.muted,12).flex_1())))))));
   }
 
   render(cx){
