@@ -7,7 +7,7 @@ import { sleeve, sleeveFile } from "./cover.js";
 import { sync, rowId, coverKey, spaceOf } from "./setlist.js";
 import { base, physical, identify, inspect, watchRoots, relevant, refreshDue } from "./model.js";
 import { sources, usageDue, current, near, describe } from "./usage.js";
-import { nextFile, maybeFile, parseNext, parseMaybe, dueLabel, notesFor, noteFor, logArgs, parseLog, chatTitle, age } from "./next.js";
+import { nextFiles, maybeFiles, parseNext, parseMaybe, dueLabel, notesFor, noteFor, logArgs, parseLog, chatTitle, age } from "./next.js";
 import { shell, readArgs, toggleArgs, parseTrack, trackDue } from "./spotify.js";
 
 const theme=()=>/** @type {Record<string, `#${string}`>} */({...herdrTheme(),accent:colors().accent,light:colors().light,tint:colors().tint,accent_foreground:"#100e18"});
@@ -139,9 +139,9 @@ export default class VremaYok extends View {
     this.notesBusy=true;
     cx.spawn(async cx=>{
       const p=this.here(),local=p?.path&&!p.machine;
-      let text=null,ideas=null,log="";
-      try {text=await readTextFile(appHome()+"/"+nextFile);} catch {}
-      try {ideas=await readTextFile(appHome()+"/"+maybeFile);} catch {}
+      let log="";
+      const read=async files=>(await Promise.all(files.map(async f=>{try {return await readTextFile(appHome()+"/"+f);} catch {return null;}}))).filter(Boolean).join("\n");
+      const [text,ideas]=await Promise.all([read(nextFiles),read(maybeFiles)]);
       await Promise.all(list().filter(p=>p.path&&!p.machine&&!reals.has(p.path)).map(async p=>{
         try {reals.set(p.path,await physical(exec,p.path));} catch {}
       }));

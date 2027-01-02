@@ -1,7 +1,8 @@
 // Where each project is and what comes next, from a small text file that agents or people write. Pure.
 // One line per folder: "- /folder | ISO time | where we are | next step | 2030-01-31". The date is optional. Other lines are ignored.
 // Loose ideas are in a second file, "- /folder | idea", and its "# Title" names the section.
-export const nextFile="data/vrema-yok/next.md", maybeFile="data/vrema-yok/maybe.md";
+// Each kind can be split in two files, so notes on private projects can live somewhere else.
+export const nextFiles=["data/vrema-yok/next.md","data/vrema-yok/next.private.md"], maybeFiles=["data/vrema-yok/maybe.md","data/vrema-yok/maybe.private.md"];
 
 export function parseNext(text) {
   return String(text||"").split("\n").flatMap(line=>{
